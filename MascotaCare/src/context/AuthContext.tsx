@@ -146,23 +146,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const cambiosLocales = React.useRef<CambiosLocales>({
     mascotas: new Set(), citas: new Set(), recordatorios: new Set(),
   });
+  const revisionVisible = React.useRef(0);
+  const confirmaciones = React.useRef({
+    mascotas: new Map<string, number>(), citas: new Map<string, number>(), recordatorios: new Map<string, number>(),
+  });
+  const eliminados = React.useRef(new Map<string, number>());
+  const leerRevision = React.useCallback(() => revisionVisible.current, []);
+  const confirmarCambio = React.useCallback((lista: keyof CambiosLocales, id: Identificador) => {
+    confirmaciones.current[lista].set(String(id), ++revisionVisible.current);
+  }, []);
   const [hayCambiosLocales, setHayCambiosLocales] = React.useState(false);
   const limpiarCambiosLocales = React.useCallback(() => {
     cambiosLocales.current.mascotas.clear();
     cambiosLocales.current.citas.clear();
     cambiosLocales.current.recordatorios.clear();
+    Object.values(confirmaciones.current).forEach((lista) => lista.clear());
+    eliminados.current.clear();
     setHayCambiosLocales(false);
   }, []);
 
-  const aplicarDatos = React.useCallback((datos: DatosApp) => {
-    setMascotas((prev) => conservarCambiosLocales(prev, datos.mascotas, cambiosLocales.current.mascotas));
-    setCitas((prev) => conservarCambiosLocales(prev, datos.citas, cambiosLocales.current.citas));
-    setRecordatorios((prev) => conservarCambiosLocales(prev, datos.recordatorios, cambiosLocales.current.recordatorios));
-    if (datos.mascotas.some((m) => m.tratamientos_salud !== undefined)) {
-      setTratamientos(datos.mascotas.flatMap((m) => m.tratamientos_salud ?? []));
+  const aplicarDatos = React.useCallback((datos: DatosApp, revision = revisionVisible.current) => {
+    const protegidos = (lista: keyof CambiosLocales) => {
+      const ids = new Set(cambiosLocales.current[lista]);
+      for (const [id, confirmada] of confirmaciones.current[lista]) {
+        if (confirmada > revision) ids.add(id);
+        else confirmaciones.current[lista].delete(id);
+      }
+      return ids;
+    };
+    const mascotasProtegidas = protegidos('mascotas');
+    const citasProtegidas = protegidos('citas');
+    const recordatoriosProtegidos = protegidos('recordatorios');
+    const eliminadosRecientes = new Set<string>();
+    for (const [id, confirmada] of eliminados.current) {
+      if (confirmada > revision) eliminadosRecientes.add(id);
+      else eliminados.current.delete(id);
     }
+    setMascotas((prev) => {
+      const anteriores = new Map(prev.map((m) => [m.id, m]));
+      const recibidas = datos.mascotas.map((m) => {
+        const anterior = anteriores.get(m.id);
+        const fotos = new Map(anterior?.carnet?.map((r) => [r.id, r.comprobante]));
+        return { ...m,
+          ...(anterior?.adjuntos_historial && { adjuntos_historial: anterior.adjuntos_historial }),
+          ...(m.carnet && fotos.size && { carnet: m.carnet.map((r) => ({ ...r, comprobante: fotos.get(r.id) ?? r.comprobante ?? null })) }),
+        };
+      });
+      return conservarCambiosLocales(prev, recibidas, mascotasProtegidas);
+    });
+    setCitas((prev) => conservarCambiosLocales(prev, datos.citas, citasProtegidas));
+    setRecordatorios((prev) => conservarCambiosLocales(prev, datos.recordatorios.filter((r) => !eliminadosRecientes.has(String(r.id))), recordatoriosProtegidos));
+    setTratamientos((prev) => [
+      ...prev.filter((t) => mascotasProtegidas.has(String(t.mascota_id))),
+      ...datos.mascotas.filter((m) => !mascotasProtegidas.has(String(m.id))).flatMap((m) => m.tratamientos_salud ?? []),
+    ]);
   }, []);
-  const { estadoDatos, cargarDatos, iniciarCarga, reiniciarCarga, reintentarGuardado, confirmarRecordatorio } = useCargaDatos(aplicarDatos);
+  const { estadoDatos, cargarDatos, iniciarCarga, reiniciarCarga, reintentarGuardado, confirmarRecordatorio } =
+    useCargaDatos(aplicarDatos, leerRevision);
   const siguienteTratamiento = React.useRef(1);
   const versionSesion = React.useRef(0);
   const agregarTratamiento = React.useCallback(async (datos: NuevoTratamiento) => {
@@ -177,6 +217,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         tratamientos_salud: anteriores,
       });
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
+      confirmarCambio('mascotas', datos.mascota_id);
       setMascotas((prev) => prev.map((m) => m.id === datos.mascota_id ? { ...m, tratamientos_salud: mascota.tratamientos_salud } : m));
       setTratamientos((prev) => [...prev.filter((t) => t.mascota_id !== datos.mascota_id), ...(mascota.tratamientos_salud ?? [])]);
       return;
@@ -184,7 +225,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setHayCambiosLocales(true);
     cambiosLocales.current.mascotas.add(String(datos.mascota_id));
     setTratamientos((prev) => [...prev, tratamiento]);
-  }, [mascotas, tratamientos, token, conectado]);
+  }, [mascotas, tratamientos, token, conectado, confirmarCambio]);
   const marcarToma = React.useCallback(async (id: number, fecha: string, estado: EstadoToma, mascotaId?: Identificador) => {
     const coincidencias = tratamientos.filter((t) => t.id === id && (mascotaId === undefined || t.mascota_id === mascotaId));
     if (coincidencias.length > 1) throw new Error('Hay tratamientos con identificadores duplicados.');
@@ -200,6 +241,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         tratamientos_salud: anteriores,
       });
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
+      confirmarCambio('mascotas', tratamiento.mascota_id);
       setMascotas((prev) => prev.map((m) => m.id === tratamiento.mascota_id ? { ...m, tratamientos_salud: mascota.tratamientos_salud } : m));
       setTratamientos((prev) => [...prev.filter((t) => t.mascota_id !== tratamiento.mascota_id), ...(mascota.tratamientos_salud ?? [])]);
       return;
@@ -207,7 +249,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setHayCambiosLocales(true);
     cambiosLocales.current.mascotas.add(String(tratamiento.mascota_id));
     setTratamientos((prev) => prev.map((t) => t.id === id && t.mascota_id === tratamiento.mascota_id ? actualizado : t));
-  }, [tratamientos, token, conectado]);
+  }, [tratamientos, token, conectado, confirmarCambio]);
 
   // IDs negativos para que las mascotas locales no colisionen con PostgreSQL.
   const proximoId = React.useRef(-1);
@@ -223,16 +265,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (token && conectado && esIdentificadorRemoto(mascotaId)) {
       const guardada = await apiActualizarSalud(token, mascotaId, { observaciones: lista }, { observaciones: mascota.observaciones ?? [] });
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
+      confirmarCambio('mascotas', mascotaId);
       setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, observaciones: guardada.observaciones } : m));
       return;
     }
     setHayCambiosLocales(true);
     cambiosLocales.current.mascotas.add(String(mascotaId));
     setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, observaciones: [...(m.observaciones ?? []), observacion] } : m));
-  }, [mascotas, token, conectado]);
+  }, [mascotas, token, conectado, confirmarCambio]);
   const adjuntarHistorial = React.useCallback((mascotaId: Identificador, clave: string, adjuntos: AdjuntoSalud[]) => {
     setHayCambiosLocales(true);
-    cambiosLocales.current.mascotas.add(String(mascotaId));
     setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, adjuntos_historial: {
       ...m.adjuntos_historial, [clave]: [...(m.adjuntos_historial?.[clave] ?? []), ...adjuntos],
     } } : m));
@@ -244,12 +286,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (token && conectado && esIdentificadorRemoto(id)) {
       const confirmada = await apiCompletarCita(token, id);
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-      setHayCambiosLocales(true);
-      cambiosLocales.current.citas.add(String(id));
-      cambiosLocales.current.mascotas.add(String(cita.mascota_id));
+      confirmarCambio('citas', id);
       setCitas((prev) => prev.map((c) => c.id === id ? { ...c, ...confirmada.cita } : c));
       if (confirmada.recordatorio) {
-        cambiosLocales.current.recordatorios.add(String(confirmada.recordatorio.id));
+        confirmarCambio('recordatorios', confirmada.recordatorio.id);
         setRecordatorios((prev) => prev.map((r) => r.id === confirmada.recordatorio!.id
           ? { ...r, ...confirmada.recordatorio } : r));
         await confirmarRecordatorio(confirmada.recordatorio);
@@ -265,7 +305,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     setCitas((prev) => prev.map((c) => c.id === id ? { ...c, estado: 'completado' } : c));
     setRecordatorios((prev) => prev.map((r) => r.cita_id === id ? { ...r, completado: true } : r));
-  }, [citas, recordatorios, token, conectado, confirmarRecordatorio]);
+  }, [citas, recordatorios, token, conectado, confirmarRecordatorio, confirmarCambio]);
   const actualizarCita = React.useCallback(async (id: Identificador, datos: Partial<Pick<Cita, 'titulo' | 'fecha_hora' | 'estado' | 'tipo_visita'>>) => {
     const cita = citas.find((c) => c.id === id);
     if (!cita || cita.estado === 'cancelado' || cita.estado === 'completado') throw new Error('La cita ya no se puede editar.');
@@ -280,11 +320,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (token && conectado && esIdentificadorRemoto(id)) {
       const confirmada = await apiActualizarCita(token, id, cambios);
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-      setHayCambiosLocales(true);
-      cambiosLocales.current.citas.add(String(id));
+      confirmarCambio('citas', id);
       setCitas((prev) => prev.map((c) => c.id === id ? { ...c, ...confirmada.cita } : c));
       if (confirmada.recordatorio) {
-        cambiosLocales.current.recordatorios.add(String(confirmada.recordatorio.id));
+        confirmarCambio('recordatorios', confirmada.recordatorio.id);
         setRecordatorios((prev) => prev.map((r) => r.id === confirmada.recordatorio!.id
           ? { ...r, ...confirmada.recordatorio } : r));
         await confirmarRecordatorio(confirmada.recordatorio);
@@ -305,7 +344,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ...(cambios.fecha_hora === undefined ? {} : { vence_en: cambios.fecha_hora }),
       ...(cambios.estado === 'cancelado' ? { completado: true } : {}),
     } : r));
-  }, [citas, recordatorios, token, conectado, confirmarRecordatorio]);
+  }, [citas, recordatorios, token, conectado, confirmarRecordatorio, confirmarCambio]);
   const cancelarCita = React.useCallback(async (id: Identificador) => {
     await actualizarCita(id, { estado: 'cancelado' });
   }, [actualizarCita]);
@@ -335,6 +374,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (token && conectado && esIdentificadorRemoto(mascotaId)) {
       const guardada = await apiActualizarSalud(token, mascotaId, { carnet: lista }, { carnet: mascota.carnet ?? [] });
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
+      confirmarCambio('mascotas', mascotaId);
       const comprobantes = new Map(lista.map((r) => [r.id, r.comprobante]));
       const carnet = (guardada.carnet ?? []).map((r) => ({ ...r, comprobante: comprobantes.get(r.id) ?? null }));
       setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, carnet } : m));
@@ -344,18 +384,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     cambiosLocales.current.mascotas.add(String(mascotaId));
     setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, carnet: id === undefined
       ? [...(m.carnet ?? []), registro] : (m.carnet ?? []).map((r) => r.id === id ? registro : r) } : m));
-  }, [mascotas, token, conectado]);
+  }, [mascotas, token, conectado, confirmarCambio]);
   const registrarPeso = React.useCallback(async (id: Identificador, peso: number, fecha: string) => {
     if (!mascotas.some((m) => m.id === id)) throw new Error('Mascota no encontrada.');
     const registro = crearRegistroPeso(peso, fecha);
     const sesion = versionSesion.current;
     const guardada = token && conectado ? await apiRegistrarPeso(token, id, registro) : null;
     if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-    setHayCambiosLocales(true);
-    cambiosLocales.current.mascotas.add(String(id));
+    if (guardada) confirmarCambio('mascotas', id);
+    else { setHayCambiosLocales(true); cambiosLocales.current.mascotas.add(String(id)); }
     setMascotas((prev) => prev.map((m) => m.id === id
       ? guardada ? { ...m, peso: guardada.peso, registros_peso: guardada.registros_peso } : aplicarRegistroPeso(m, registro) : m));
-  }, [mascotas, token, conectado]);
+  }, [mascotas, token, conectado, confirmarCambio]);
   const actualizarFichaSalud = React.useCallback(async (id: Identificador, datos: DatosFichaSalud) => {
     const error = validarFichaSalud(datos);
     if (error) throw new Error(error);
@@ -367,8 +407,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (datos.peso === (actual.peso ?? null)) delete payload.peso;
     const guardada = token && conectado ? await apiActualizarMascota(token, id, payload) : null;
     if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-    setHayCambiosLocales(true);
-    cambiosLocales.current.mascotas.add(String(id));
+    if (guardada) confirmarCambio('mascotas', id);
+    else { setHayCambiosLocales(true); cambiosLocales.current.mascotas.add(String(id)); }
     setMascotas((prev) => prev.map((m) => {
       if (m.id !== id) return m;
       if (guardada) return { ...m, ...guardada };
@@ -376,7 +416,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return datos.peso !== null && datos.peso !== actual.peso
         ? aplicarRegistroPeso(nueva, crearRegistroPeso(datos.peso, fechaPesoHoy())) : nueva;
     }));
-  }, [mascotas, token, conectado]);
+  }, [mascotas, token, conectado, confirmarCambio]);
   const recordatoriosLocales = React.useRef(new Set<Identificador>());
   const guardandoRecordatorios = React.useRef(new Set<Identificador>());
   const autenticacionActual = React.useRef<AbortController | null>(null);
@@ -404,9 +444,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ? await apiCrearRecordatorio(token, cambios)
         : await apiActualizarRecordatorio(token, id, cambios);
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-      setHayCambiosLocales(true);
-      cambiosLocales.current.recordatorios.add(String(confirmada.id));
-      if (mascota) cambiosLocales.current.mascotas.add(String(mascota.id));
+      confirmarCambio('recordatorios', confirmada.id);
       const conNombre = { ...confirmada, mascota_nombre: mascota?.nombre };
       setRecordatorios((prev) => id === undefined
         ? [...prev, conNombre] : prev.map((r) => r.id === id ? { ...r, ...conNombre } : r));
@@ -420,7 +458,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setRecordatorios((prev) => id === undefined
       ? [...prev, { ...datos, ...cambios, mascota_nombre: mascota?.nombre, id: clave, completado: false }]
       : prev.map((r) => r.id === id ? { ...r, ...cambios, mascota_nombre: mascota?.nombre } : r));
-  }, [mascotas, token, conectado]);
+  }, [mascotas, token, conectado, confirmarCambio]);
 
   const posponerRecordatorio = React.useCallback(async (id: Identificador, fecha: string) => {
     const nuevaFecha = fechaRecordatorio(fecha);
@@ -431,8 +469,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (token && conectado && esIdentificadorRemoto(id) && !recordatoriosLocales.current.has(id)) {
       const confirmado = await apiActualizarRecordatorio(token, id, { vence_en: nuevaFecha.toISOString() });
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-      setHayCambiosLocales(true);
-      cambiosLocales.current.recordatorios.add(String(id));
+      confirmarCambio('recordatorios', id);
       setRecordatorios((prev) => prev.map((r) => r.id === id ? { ...r, ...confirmado } : r));
       return;
     }
@@ -441,7 +478,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     cambiosLocales.current.recordatorios.add(String(id));
     if (recordatorio.mascota_id != null) cambiosLocales.current.mascotas.add(String(recordatorio.mascota_id));
     setRecordatorios((prev) => prev.map((r) => r.id === id ? { ...r, vence_en: nuevaFecha.toISOString(), dia_repeticion: nuevaFecha.getDate() } : r));
-  }, [recordatorios, token, conectado]);
+  }, [recordatorios, token, conectado, confirmarCambio]);
 
   const eliminarRecordatorio = React.useCallback(async (id: Identificador) => {
     const recordatorio = recordatorios.find((r) => r.id === id);
@@ -451,12 +488,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (token && conectado && esIdentificadorRemoto(id) && !recordatoriosLocales.current.has(id)) {
       await apiEliminarRecordatorio(token, id);
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
+      eliminados.current.set(String(id), ++revisionVisible.current);
     } else {
       recordatoriosLocales.current.add(id);
+      setHayCambiosLocales(true);
+      cambiosLocales.current.recordatorios.add(String(id));
     }
-    setHayCambiosLocales(true);
-    cambiosLocales.current.recordatorios.add(String(id));
-    if (recordatorio.mascota_id != null) cambiosLocales.current.mascotas.add(String(recordatorio.mascota_id));
     setRecordatorios((prev) => prev.filter((r) => r.id !== id));
   }, [recordatorios, token, conectado]);
 
@@ -486,9 +523,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         estado: 'programado',
       });
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-      setHayCambiosLocales(true);
-      cambiosLocales.current.citas.add(String(programada.cita.id));
-      cambiosLocales.current.recordatorios.add(String(programada.recordatorio.id));
+      confirmarCambio('citas', programada.cita.id);
+      confirmarCambio('recordatorios', programada.recordatorio.id);
       setCitas((prev) => [...prev, { ...programada.cita, mascota_nombre: mascota.nombre }]);
       setRecordatorios((prev) => [...prev, { ...programada.recordatorio, mascota_nombre: mascota.nombre }]);
       return;
@@ -510,7 +546,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       cita_id: id,
       vence_en: fecha.toISOString(), completado: false,
     }]);
-  }, [mascotas, token, conectado]);
+  }, [mascotas, token, conectado, confirmarCambio]);
 
   const actualizarPesoMascota = React.useCallback(async (id: Identificador, peso: number | null) => {
     if (peso === null) throw new Error('Ingresa el peso en kg.');
@@ -522,10 +558,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const sesion = versionSesion.current;
     const guardada = token && conectado ? await apiActualizarMascota(token, id, { imagen }) : null;
     if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-    setHayCambiosLocales(true);
-    cambiosLocales.current.mascotas.add(String(id));
+    if (guardada) confirmarCambio('mascotas', id);
+    else { setHayCambiosLocales(true); cambiosLocales.current.mascotas.add(String(id)); }
     setMascotas((prev) => prev.map((m) => m.id === id ? { ...m, imagen: guardada ? guardada.imagen : imagen } : m));
-  }, [mascotas, token, conectado]);
+  }, [mascotas, token, conectado, confirmarCambio]);
 
   const actualizarPerfil = React.useCallback(async (datos: Pick<Usuario, 'nombre' | 'correo' | 'imagen'>) => {
     const nombre = datos.nombre.normalize('NFC').trim();
@@ -561,9 +597,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         estado: (datos.estado ?? 'saludable') as EstadoMascota,
         imagen: datos.imagen ?? null,
       });
-      setHayCambiosLocales(true);
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-      cambiosLocales.current.mascotas.add(String(creada.id));
+      confirmarCambio('mascotas', creada.id);
       setMascotas((prev) => [creada, ...prev]);
       return creada;
     }
@@ -573,7 +608,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     cambiosLocales.current.mascotas.add(String(nueva.id));
     setMascotas((prev) => [nueva, ...prev]);
     return nueva;
-  }, [token, conectado]);
+  }, [token, conectado, confirmarCambio]);
 
   /** La autenticación habilita la sesión; la consulta tiene sus propios estados. */
   const aplicarSesion = React.useCallback((respuesta: AuthResponse, datosDemo?: DatosApp) => {
@@ -651,14 +686,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const ahora = Date.now();
         setRecordatorios((prev) => prev.map((r) => r.id === id
           ? confirmado ? { ...r, ...confirmado } : completarRecordatorio(r, completado, ahora) : r));
-        if (confirmado) await confirmarRecordatorio(confirmado);
+        if (confirmado) {
+          confirmarCambio('recordatorios', id);
+          await confirmarRecordatorio(confirmado);
+        }
       } catch {
         throw new Error('No se pudo guardar el recordatorio. Conservamos su estado anterior. Vuelve a intentarlo.');
       } finally {
         if (sesion === versionSesion.current) guardandoRecordatorios.current.delete(id);
       }
     },
-    [token, conectado, recordatorios, confirmarRecordatorio]
+    [token, conectado, recordatorios, confirmarRecordatorio, confirmarCambio]
   );
 
   // Cierra la sesión y limpia todos los datos de la app.

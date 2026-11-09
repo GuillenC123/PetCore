@@ -24,7 +24,7 @@ const ESTADO_INICIAL: EstadoCargaDatos = {
 };
 
 /** Recuperación, consulta y persistencia usan la misma sesión y una sola instantánea remota. */
-export function useCargaDatos(aplicarDatos: (datos: DatosApp) => void) {
+export function useCargaDatos(aplicarDatos: (datos: DatosApp, revision?: number) => void, revisionVisible?: () => number) {
   const [estadoDatos, setEstadoDatos] = useState<EstadoCargaDatos>(ESTADO_INICIAL);
   const [sesion, setSesion] = useState<SesionCarga | null>(null);
   const actual = useRef<SesionCarga | null>(null);
@@ -60,6 +60,7 @@ export function useCargaDatos(aplicarDatos: (datos: DatosApp) => void) {
     s.pendiente = Promise.resolve().then(async () => {
       const vigente = () => actual.current === s;
       try {
+        const revisionCache = revisionVisible?.();
         if (!s.recuperada) {
           try {
             const lectura = await leerCache(s.destino);
@@ -67,7 +68,7 @@ export function useCargaDatos(aplicarDatos: (datos: DatosApp) => void) {
             s.recuperada = true;
             if (lectura.estado === 'disponible') {
               s.datos = lectura.cache.datos;
-              aplicarDatos(s.datos);
+              aplicarDatos(s.datos, revisionCache);
               // Una copia vacía no muestra vacío hasta que termine la consulta inicial.
               const tieneFilas = Object.values(s.datos).some((lista) => lista.length > 0);
               setEstadoDatos((prev) => ({
@@ -86,6 +87,7 @@ export function useCargaDatos(aplicarDatos: (datos: DatosApp) => void) {
         if (!vigente()) return;
         setEstadoDatos((prev) => ({ ...prev, estado: 'cargando', error: null }));
         const revisionInicio = s.revision;
+        const revisionRemota = revisionVisible?.();
         s.controller = new AbortController();
         const recibidos = s.demo ?? await apiGetDatos(s.token, s.controller.signal);
         if (!vigente() || s.controller.signal.aborted) return;
@@ -99,7 +101,7 @@ export function useCargaDatos(aplicarDatos: (datos: DatosApp) => void) {
         for (const [id, confirmacion] of s.confirmaciones) {
           if (confirmacion.revision <= revisionInicio) s.confirmaciones.delete(id);
         }
-        aplicarDatos(s.datos);
+        aplicarDatos(s.datos, revisionRemota);
         setEstadoDatos((prev) => ({
           ...prev, estado: 'listo', error: null, datosDisponibles: true,
           procedencia: s.demo ? 'demo' : 'api', actualizadoEn: new Date().toISOString(),
@@ -117,7 +119,7 @@ export function useCargaDatos(aplicarDatos: (datos: DatosApp) => void) {
       }
     });
     return s.pendiente;
-  }, [aplicarDatos, guardarInstantanea]);
+  }, [aplicarDatos, guardarInstantanea, revisionVisible]);
 
   // La recuperación arranca después de que React publique la nueva sesión.
   useEffect(() => {
