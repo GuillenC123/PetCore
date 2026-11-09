@@ -6,8 +6,7 @@ import type { NotificationResponse } from 'expo-notifications';
 import { useAuth } from './AuthContext';
 import { consultarPermiso, solicitarPermiso, type EstadoPermiso } from '@/services/permisos';
 import { sincronizarAvisosDispositivo } from '@/services/avisos-dispositivo';
-import { crearAgenda } from '@/utils/agenda';
-import { crearAvisosLocales, identificadorAviso, leerDestinoAviso, propietarioAvisos } from '@/utils/avisos-locales';
+import { crearAvisosLocales, eventosConAviso, identificadorAviso, leerDestinoAviso, propietarioAvisos } from '@/utils/avisos-locales';
 
 const Context = createContext({ habilitado: false, listo: false, ocupado: false, cantidad: 0,
   permiso: 'pendiente' as EstadoPermiso, error: '', cambiar: async (_valor: boolean) => {}, actualizar: async () => {}, prueba: async () => {} });
@@ -66,7 +65,7 @@ export function LocalNotificationsProvider({ children }: { children: ReactNode }
     const avisos = owner && (!listo || (habilitado && permiso === 'permitido' && !estadoDatos.datosDisponibles)) ? null
       : owner && habilitado && permiso === 'permitido' ? crearAvisosLocales(owner, mascotas, citas, tratamientos, recordatorios) : [];
     sincronizarAvisosDispositivo(owner, avisos, new Set(owner && habilitado && permiso === 'permitido'
-      ? crearAgenda(citas, tratamientos, recordatorios).map((evento) => identificadorAviso(owner, evento.clave)) : []), habilitado && permiso === 'permitido').then((total) => {
+      ? eventosConAviso(citas, tratamientos, recordatorios).map((evento) => identificadorAviso(owner, evento.clave)) : []), habilitado && permiso === 'permitido').then((total) => {
       if (vigente) { setCantidad(total); setSyncError(''); }
     }).catch(() => {
       console.warn('[PetCore][avisos] Falló la sincronización de avisos locales.');

@@ -13,10 +13,20 @@ export interface AvisoLocal {
 export function identificadorAviso(owner: string, clave: string) { return `petcore:v1:${owner}:${encodeURIComponent(clave)}`; }
 export function propietarioAvisos(id: string | number, demo: boolean) { return `${demo ? 'demo' : 'api'}:${id}`; }
 
+export function eventosConAviso(citas: Cita[], tratamientos: Tratamiento[], recordatorios: Recordatorio[]) {
+  const conRecordatorio = new Map(recordatorios.filter((r) => r.cita_id != null).map((r) => [r.cita_id, r]));
+  return crearAgenda(citas, tratamientos, recordatorios).filter((evento) => {
+    if (evento.tipo !== 'cita') return true;
+    const aviso = conRecordatorio.get(evento.id);
+    if (!aviso) return true;
+    return !aviso.completado && Date.parse(aviso.vence_en ?? '') === Date.parse(evento.fecha);
+  });
+}
+
 /** Solo cuidados futuros; los repetidos avanzan al completarlos, igual que la agenda. */
 export function crearAvisosLocales(owner: string, mascotas: Mascota[], citas: Cita[], tratamientos: Tratamiento[], recordatorios: Recordatorio[], ahora = Date.now()): AvisoLocal[] {
   const tipos = { cita: 'Visita veterinaria', medicamento: 'Medicamento', recordatorio: 'Recordatorio' };
-  return crearAgenda(citas, tratamientos, recordatorios).map((evento) => {
+  return eventosConAviso(citas, tratamientos, recordatorios).map((evento) => {
     let fecha = Date.parse(evento.fecha);
     const recordatorio = evento.tipo === 'recordatorio' ? recordatorios.find((r) => String(r.id) === String(evento.id)) : undefined;
     // Los cuidados sin hora avisan a las 09:00 locales, en lugar de medianoche.
