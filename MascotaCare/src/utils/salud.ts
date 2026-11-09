@@ -4,6 +4,7 @@ import { validarPeso, validarTexto } from './validaciones';
 
 export interface DatosFichaSalud {
   especie?: string;
+  raza?: string;
   nacimiento: string | null;
   edad: string;
   sexo: NonNullable<Mascota['sexo']>;
