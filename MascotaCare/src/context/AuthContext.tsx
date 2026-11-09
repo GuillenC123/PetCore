@@ -321,7 +321,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (token && conectado && esIdentificadorRemoto(mascotaId)) {
       const guardada = await apiActualizarSalud(token, mascotaId, { carnet: lista });
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-      const comprobantes = new Map((mascota.carnet ?? []).map((r) => [r.id, r.comprobante]));
+      const comprobantes = new Map(lista.map((r) => [r.id, r.comprobante]));
       const carnet = (guardada.carnet ?? []).map((r) => ({ ...r, comprobante: comprobantes.get(r.id) ?? null }));
       setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, ...guardada, carnet } : m));
       return;
