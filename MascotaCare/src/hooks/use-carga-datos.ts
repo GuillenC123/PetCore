@@ -140,6 +140,10 @@ export function useCargaDatos(aplicarDatos: (datos: DatosApp, revision?: number)
     setSesion(nueva);
   }, [cancelar]);
 
+  const actualizarTokenCarga = useCallback((token: string) => {
+    if (actual.current) actual.current.token = token;
+  }, []);
+
   const cargarDatos = useCallback(() => actual.current ? ejecutar(actual.current) : Promise.resolve(), [ejecutar]);
   const reintentarGuardado = useCallback(() => actual.current ? guardarInstantanea(actual.current) : Promise.resolve(), [guardarInstantanea]);
 
@@ -157,5 +161,5 @@ export function useCargaDatos(aplicarDatos: (datos: DatosApp, revision?: number)
     setEstadoDatos(ESTADO_INICIAL);
   }, [cancelar]);
 
-  return { estadoDatos, iniciarCarga, cargarDatos, reiniciarCarga, reintentarGuardado, confirmarRecordatorio };
+  return { estadoDatos, iniciarCarga, cargarDatos, actualizarTokenCarga, reiniciarCarga, reintentarGuardado, confirmarRecordatorio };
 }

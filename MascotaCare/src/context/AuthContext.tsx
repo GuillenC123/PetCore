@@ -201,7 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ...datos.mascotas.filter((m) => !mascotasProtegidas.has(String(m.id))).flatMap((m) => m.tratamientos_salud ?? []),
     ]);
   }, []);
-  const { estadoDatos, cargarDatos, iniciarCarga, reiniciarCarga, reintentarGuardado, confirmarRecordatorio } =
+  const { estadoDatos, cargarDatos, iniciarCarga, reiniciarCarga, reintentarGuardado, confirmarRecordatorio, actualizarTokenCarga } =
     useCargaDatos(aplicarDatos, leerRevision);
   const siguienteTratamiento = React.useRef(1);
   const versionSesion = React.useRef(0);
@@ -572,6 +572,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
       setUsuario(respuesta.usuario);
       setToken(respuesta.token);
+      actualizarTokenCarga?.(respuesta.token);
       return;
     }
     setHayCambiosLocales(true);
@@ -579,7 +580,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ...actual,
       nombre, correo, ...(datos.imagen === undefined ? {} : { imagen: datos.imagen }),
     } : actual);
-  }, [token, conectado]);
+  }, [token, conectado, actualizarTokenCarga]);
 
   const agregarMascota = React.useCallback(async (datos: Omit<Mascota, 'id'>): Promise<Mascota> => {
     const sesion = versionSesion.current;
