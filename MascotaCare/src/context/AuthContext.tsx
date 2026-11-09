@@ -532,6 +532,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [token, conectado]);
 
   const agregarMascota = React.useCallback(async (datos: Omit<Mascota, 'id'>): Promise<Mascota> => {
+    const sesion = versionSesion.current;
     if (token && conectado) {
       const creada = await apiCrearMascota(token, {
         peso: datos.peso ?? null,
@@ -547,6 +548,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         imagen: datos.imagen ?? null,
       });
       setHayCambiosLocales(true);
+      if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
       cambiosLocales.current.mascotas.add(String(creada.id));
       setMascotas((prev) => [creada, ...prev]);
       return creada;
