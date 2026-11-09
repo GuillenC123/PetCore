@@ -13,9 +13,9 @@ export interface AvisoLocal {
 export function identificadorAviso(owner: string, clave: string) { return `petcore:v1:${owner}:${encodeURIComponent(clave)}`; }
 export function propietarioAvisos(id: string | number, demo: boolean) { return `${demo ? 'demo' : 'api'}:${id}`; }
 
-export function eventosConAviso(citas: Cita[], tratamientos: Tratamiento[], recordatorios: Recordatorio[]) {
+export function eventosConAviso(citas: Cita[], tratamientos: Tratamiento[], recordatorios: Recordatorio[], mascotas: Mascota[] = []) {
   const conRecordatorio = new Map(recordatorios.filter((r) => r.cita_id != null).map((r) => [r.cita_id, r]));
-  return crearAgenda(citas, tratamientos, recordatorios).filter((evento) => {
+  return crearAgenda(citas, tratamientos, recordatorios, mascotas).filter((evento) => {
     if (evento.tipo !== 'cita') return true;
     const aviso = conRecordatorio.get(evento.id);
     if (!aviso) return true;
@@ -25,8 +25,8 @@ export function eventosConAviso(citas: Cita[], tratamientos: Tratamiento[], reco
 
 /** Solo cuidados futuros; los repetidos avanzan al completarlos, igual que la agenda. */
 export function crearAvisosLocales(owner: string, mascotas: Mascota[], citas: Cita[], tratamientos: Tratamiento[], recordatorios: Recordatorio[], ahora = Date.now()): AvisoLocal[] {
-  const tipos = { cita: 'Visita veterinaria', medicamento: 'Medicamento', recordatorio: 'Recordatorio' };
-  return eventosConAviso(citas, tratamientos, recordatorios).map((evento) => {
+  const tipos = { cita: 'Visita veterinaria', medicamento: 'Medicamento', recordatorio: 'Recordatorio', carnet: 'Aplicación del carnet' };
+  return eventosConAviso(citas, tratamientos, recordatorios, mascotas).map((evento) => {
     let fecha = Date.parse(evento.fecha);
     const recordatorio = evento.tipo === 'recordatorio' ? recordatorios.find((r) => String(r.id) === String(evento.id)) : undefined;
     // Los cuidados sin hora avisan a las 09:00 locales, en lugar de medianoche.
@@ -46,5 +46,5 @@ export function crearAvisosLocales(owner: string, mascotas: Mascota[], citas: Ci
 /** La notificación nunca puede proporcionar una ruta arbitraria ni cruzar cuentas. */
 export function leerDestinoAviso(data: Record<string, unknown>, owner: string): string | null {
   if (data.petcore !== true || data.version !== 1 || data.owner !== owner || typeof data.clave !== 'string' || data.clave.length > 180) return null;
-  return /^(cita|recordatorio)-[\w.-]+$/.test(data.clave) || /^toma-\d+-\d{4}-\d{2}-\d{2}T[\d:.+-]+Z?$/.test(data.clave) ? data.clave : null;
+  return /^carnet--?\d+-\d+$/.test(data.clave) || /^(cita|recordatorio)-[\w.-]+$/.test(data.clave) || /^toma-\d+-\d{4}-\d{2}-\d{2}T[\d:.+-]+Z?$/.test(data.clave) ? data.clave : null;
 }

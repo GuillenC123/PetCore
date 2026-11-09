@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useAhora } from '@/hooks/use-ahora';
-import { agruparAgenda, crearAgenda, filtrarAgenda, type EventoAgenda, type FiltroAgenda, type FiltroTipoAgenda } from '@/utils/agenda';
+import { agruparAgenda, crearAgenda, eventoVencido, filtrarAgenda, type EventoAgenda, type FiltroAgenda, type FiltroTipoAgenda } from '@/utils/agenda';
 import { fechaRecordatorio } from '@/utils/recordatorios';
 import { etiquetaTipoVisita } from '@/utils/tipos-visita';
 import { useAccionGuardado } from '@/hooks/use-accion-guardado';
@@ -24,10 +24,12 @@ const PERIODOS: { nombre: FiltroAgenda; icono: Icono }[] = [
 ];
 const TIPOS: { id: FiltroTipoAgenda; nombre: string; icono: Icono }[] = [
   { id: 'todos', nombre: 'Todos', icono: 'apps-outline' }, { id: 'cita', nombre: 'Visitas', icono: 'medical-outline' },
+  { id: 'carnet', nombre: 'Carnet', icono: 'shield-checkmark-outline' },
   { id: 'medicamento', nombre: 'Medicamentos', icono: 'medkit-outline' }, { id: 'recordatorio', nombre: 'Recordatorios', icono: 'notifications-outline' },
 ];
 const createCuidados = (AppColors: AppPalette) => ({
   cita: { nombre: 'Visita veterinaria', icono: 'medical-outline' as Icono, color: AppColors.accent, fondo: AppColors.infoSoft },
+  carnet: { nombre: 'Aplicación del carnet', icono: 'shield-checkmark-outline' as Icono, color: AppColors.teal, fondo: AppColors.tealSoft },
   medicamento: { nombre: 'Medicamento', icono: 'medkit-outline' as Icono, color: AppColors.success, fondo: AppColors.successSoft },
   recordatorio: { nombre: 'Recordatorio', icono: 'notifications-outline' as Icono, color: AppColors.purple, fondo: AppColors.purpleSoft },
 });
@@ -48,7 +50,7 @@ export default function CareAgenda({ initialFilter = 'Hoy', compact = false, eve
   const [aplicacionPendiente, setAplicacionPendiente] = useState<{
     citaId: Identificador; mascotaId: Identificador; nombre: string;
   } | null>(null);
-  const todos = crearAgenda(citas, tratamientos, recordatorios);
+  const todos = crearAgenda(citas, tratamientos, recordatorios, mascotas);
   const finHoy = new Date(ahora); finHoy.setHours(23, 59, 59, 999);
   const eventos = eventoClave ? todos.filter((evento) => evento.clave === eventoClave) : compact ? todos.filter((e) => Date.parse(e.fecha) <= finHoy.getTime()) : filtrarAgenda(todos, filtro, mascotaId, ahora, tipo);
   const visibles = eventos.slice(0, compact ? 3 : limite);
@@ -70,7 +72,7 @@ export default function CareAgenda({ initialFilter = 'Hoy', compact = false, eve
   const tarjeta = (e: EventoAgenda, index: number) => {
     const cuidado = CUIDADOS[e.tipo];
     const mascota = mascotas.find((m) => m.id === e.mascota_id);
-    const vencido = Date.parse(e.fecha) < ahora;
+    const vencido = eventoVencido(e, ahora);
     const futuro = Date.parse(e.fecha) > ahora;
     const expandido = !compact || abierto === e.clave;
     const hora = new Date(e.fecha).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
@@ -83,7 +85,7 @@ export default function CareAgenda({ initialFilter = 'Hoy', compact = false, eve
       <Text style={styles.eventTitle} numberOfLines={compact && !expandido ? 2 : undefined}>{e.titulo}</Text>
       <View style={styles.petRow}><Ionicons name="paw-outline" size={14} color={AppColors.textSecondary} /><Text style={styles.petName}>{mascota?.nombre ?? 'Sin mascota asociada'}</Text></View>
       <View style={styles.schedule}>
-        <View style={styles.time}><Ionicons name="time-outline" size={16} color={AppColors.accent} /><Text style={styles.timeText}>{hora}</Text></View>
+        <View style={styles.time}><Ionicons name="time-outline" size={16} color={AppColors.accent} /><Text style={styles.timeText}>{e.tipo === 'carnet' ? 'Durante el día' : hora}</Text></View>
         <Text style={styles.date}>{new Date(e.fecha).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
       </View>
       {expandido && !!e.detalle && <Text style={styles.description}>{e.detalle}</Text>}
@@ -108,6 +110,8 @@ export default function CareAgenda({ initialFilter = 'Hoy', compact = false, eve
             <Boton label="Omitida" variante="secondary" icono="remove-outline" disabled={guardado.guardando || futuro} onPress={() => ejecutar(() => marcarToma(e.id, e.fecha, 'omitida', e.mascota_id ?? undefined))} />
           </View>
         </>}
+        {e.tipo === 'carnet' && <Boton label="Abrir carnet" icono="shield-checkmark-outline" onPress={() =>
+          router.push({ pathname: '/salud/[seccion]', params: { seccion: 'vacunas', mascotaId: String(e.mascota_id) } })} />}
         {e.tipo === 'recordatorio' && <View style={styles.actionRow}>
           <Boton label="Completar" icono="checkmark-outline" disabled={guardado.guardando} onPress={() => ejecutar(() => tacharRecordatorio(e.id, true))} />
           <Boton label="Editar o posponer" variante="secondary" icono="create-outline" disabled={guardado.guardando} onPress={() => router.push('/recordatorios')} />

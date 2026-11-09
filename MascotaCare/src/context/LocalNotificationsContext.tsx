@@ -65,7 +65,7 @@ export function LocalNotificationsProvider({ children }: { children: ReactNode }
     const avisos = owner && (!listo || (habilitado && permiso === 'permitido' && !estadoDatos.datosDisponibles)) ? null
       : owner && habilitado && permiso === 'permitido' ? crearAvisosLocales(owner, mascotas, citas, tratamientos, recordatorios) : [];
     sincronizarAvisosDispositivo(owner, avisos, new Set(owner && habilitado && permiso === 'permitido'
-      ? eventosConAviso(citas, tratamientos, recordatorios).map((evento) => identificadorAviso(owner, evento.clave)) : []), habilitado && permiso === 'permitido').then((total) => {
+      ? eventosConAviso(citas, tratamientos, recordatorios, mascotas).map((evento) => identificadorAviso(owner, evento.clave)) : []), habilitado && permiso === 'permitido').then((total) => {
       if (vigente) { setCantidad(total); setSyncError(''); }
     }).catch(() => {
       console.warn('[PetCore][avisos] Falló la sincronización de avisos locales.');

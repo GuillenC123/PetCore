@@ -36,7 +36,7 @@ export default function HomeScreen() {
   // Primer nombre del usuario para el saludo.
   const primerNombre = usuario?.nombre.split(' ')[0] ?? 'Amigo';
   // Cuidados pendientes hasta el final de hoy, incluidos los vencidos.
-  const cuidados = crearAgenda(citas, tratamientos, recordatorios);
+  const cuidados = crearAgenda(citas, tratamientos, recordatorios, mascotas);
   const finHoy = new Date(ahora); finHoy.setHours(23, 59, 59, 999);
   const pendientesHoy = cuidados.filter((e) => Date.parse(e.fecha) <= finHoy.getTime()).length;
 
