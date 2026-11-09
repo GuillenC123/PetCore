@@ -96,6 +96,9 @@ ALTER TABLE Mascota
  ADD COLUMN IF NOT EXISTS condiciones VARCHAR(1000) NOT NULL DEFAULT '',
  ADD COLUMN IF NOT EXISTS datos_salud JSONB NOT NULL DEFAULT '{"carnet": [], "observaciones": [], "tratamientos": []}'::jsonb;
 
+ALTER TABLE Mascota ADD COLUMN IF NOT EXISTS estado_salud VARCHAR(16)
+    CHECK (estado_salud IN ('saludable', 'malestar', 'sin_registrar'));
+
 CREATE INDEX IF NOT EXISTS idx_mascota_usuario ON Mascota (usuario_id);
 
 -- ============================================================================

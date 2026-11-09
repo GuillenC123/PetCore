@@ -105,6 +105,7 @@ function mascotaCache(valor: unknown): Mascota {
     especie: texto(dato.especie), edad: texto(dato.edad), imagen: textoNullable(dato.imagen),
     estado: enumeracion(dato.estado, ['saludable', 'malestar', 'vacuna_pendiente', 'en_tratamiento']),
   };
+  if (dato.estado_salud != null) mascota.estado_salud = enumeracion(dato.estado_salud, ['saludable', 'malestar', 'sin_registrar']);
   datosClinicos(dato, mascota);
   return mascota;
 }

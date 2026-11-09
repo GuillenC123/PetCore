@@ -13,6 +13,7 @@ const mascota = {
  condiciones: cadena(1000, 0),
   nombre: cadena(120, 2),
   raza: cadena(120),
+  estado_salud: enumeracion(['saludable', 'malestar', 'sin_registrar']),
   especie: cadena(60),
   // La edad se guarda como texto (por ejemplo, "3 años" o "6 meses").
   edad: cadena(60),

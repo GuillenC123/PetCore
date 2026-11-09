@@ -12,6 +12,12 @@ import BreedField from './BreedField';
 import { validarTexto } from '@/utils/validaciones';
 import PetDataFields, { datosIniciales, prepararDatos, SEXOS } from './PetDataFields';
 
+const ESTADOS_SALUD = { saludable: 'Saludable', malestar: 'Malestar', sin_registrar: 'Sin registrar' } as const;
+
+function estadoSalud(mascota: Mascota) {
+  return mascota.estado_salud ?? (mascota.estado === 'saludable' || mascota.estado === 'malestar' ? mascota.estado : 'sin_registrar');
+}
+
 export default function HealthData({ mascota }: { mascota: Mascota }) {
   const AppColors = useAppColors();
   const styles = createStyles(AppColors);
@@ -27,6 +33,7 @@ export default function HealthData({ mascota }: { mascota: Mascota }) {
       aviso(modoDemo ? 'Foto actualizada para esta sesión.' : 'Foto de la mascota actualizada.');
     }} />
     {editando ? <Editor mascota={mascota} cerrar={() => setEditando(false)} /> : <>
+      <Dato label="Estado de salud" valor={ESTADOS_SALUD[estadoSalud(mascota)]} />
       <Dato label="Tipo de animal" valor={mascota.especie} />
       <Dato label="Raza" valor={mascota.raza} />
       <Dato label={mascota.nacimiento ? 'Nacimiento' : 'Edad aproximada'} valor={mascota.nacimiento ?? mascota.edad} />
@@ -47,24 +54,31 @@ function Editor({ mascota, cerrar }: { mascota: Mascota; cerrar: () => void }) {
   const { actualizarFichaSalud, modoDemo } = useAuth();
   const aviso = useAviso();
   const [datos, setDatos] = useState(() => datosIniciales(mascota));
+  const [estado, setEstado] = useState(() => estadoSalud(mascota));
   const [raza, setRaza] = useState(mascota.raza);
-  const [iniciales] = useState(() => JSON.stringify({ datos, raza }));
+  const [iniciales] = useState(() => JSON.stringify({ datos, raza, estado }));
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const bloqueo = useRef(false);
-  const { descartar } = useFormularioSalud(JSON.stringify({ datos, raza }) !== iniciales, guardando);
+  const { descartar } = useFormularioSalud(JSON.stringify({ datos, raza, estado }) !== iniciales, guardando);
   const guardar = async () => {
     if (bloqueo.current) return;
     bloqueo.current = true; setGuardando(true); setError('');
     try {
       const errorRaza = validarTexto(raza, 120);
       if (errorRaza) throw new Error(errorRaza);
-      await actualizarFichaSalud(mascota.id, { ...prepararDatos(datos), raza: raza.trim() });
+      await actualizarFichaSalud(mascota.id, { ...prepararDatos(datos), raza: raza.trim(), estado_salud: estado });
       aviso(modoDemo ? 'Ficha guardada para esta sesión.' : 'Ficha de salud guardada.'); cerrar();
     } catch (causa) { setError(causa instanceof Error ? causa.message : 'No se pudo guardar la ficha.'); }
     finally { bloqueo.current = false; setGuardando(false); }
   };
   return <View style={styles.section}>
+    <Text style={styles.label}>Estado de salud</Text>
+    {Object.entries(ESTADOS_SALUD).map(([valor, etiqueta]) => <Pressable key={valor} accessibilityRole="radio"
+      accessibilityState={{ checked: estado === valor, disabled: guardando }} disabled={guardando}
+      style={[styles.button, estado !== valor && styles.secondary]} onPress={() => setEstado(valor as keyof typeof ESTADOS_SALUD)}>
+      <Text style={[styles.buttonText, estado !== valor && styles.secondaryText]}>{etiqueta}</Text>
+    </Pressable>)}
     <PetDataFields value={datos} onChange={(nuevos) => {
       if (nuevos.especie !== datos.especie) setRaza(nuevos.especie === mascota.especie ? mascota.raza : '');
       setDatos(nuevos);

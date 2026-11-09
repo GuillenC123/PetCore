@@ -103,7 +103,7 @@ function mascotaApi(dato: MascotaRespuesta): Mascota {
   }
   const { datos_salud, ...mascota } = dato;
   return {
-    ...mascota, id: normalizarIdentificador(dato.id),
+    ...mascota, id: normalizarIdentificador(dato.id), estado_salud: dato.estado_salud ?? undefined,
     carnet: (salud?.carnet ?? dato.carnet)?.map((r) => ({ ...r,
       fecha_aplicacion: r.fecha_aplicacion && fechaClinicaLocal(r.fecha_aplicacion),
       proxima_fecha: r.proxima_fecha && fechaClinicaLocal(r.proxima_fecha),
@@ -253,6 +253,7 @@ export interface MascotaNueva {
   especie: string;
   edad: string;
   estado: EstadoMascota;
+  estado_salud?: Mascota['estado_salud'];
   imagen?: string | null;
 }
 

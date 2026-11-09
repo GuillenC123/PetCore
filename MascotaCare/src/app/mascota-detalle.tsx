@@ -94,9 +94,7 @@ export default function MascotaDetalleScreen() {
         <View style={styles.card}>
           <Text style={styles.cardTitulo}>Cuidados</Text>
           <Text style={styles.cardTexto}>
-            {mascota.estado === 'malestar'
-              ? `Registraste una visita por malestar para ${mascota.nombre}. Puedes consultar el motivo y la fecha en Citas.`
-              : `Registra una visita si observas malestar en ${mascota.nombre}. Su estado se mostrará en rojo al guardar el recordatorio.`}
+            Agenda una visita para {mascota.nombre}. Puedes actualizar su estado en Ficha de salud, en Datos de salud.
           </Text>
           <Pressable accessibilityRole="button" style={styles.action} onPress={() => router.push({ pathname: '/nueva-cita', params: { mascotaId: mascota.id } })}>
             <Text style={styles.actionText}>Agendar cita</Text>
