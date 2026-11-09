@@ -74,6 +74,26 @@ function buscar(nodo, predicate) {
 
   // Un enlace solo prepara la aplicación de una visita realizada de esa mascota.
   const realizada = { ...citaBase, estado: 'completado', tipo_visita: 'vacunacion', fecha_hora: new Date(ahora - 86400000).toISOString() };
+  const agendada = { ...citaBase, tipo_visita: 'vacunacion', titulo: 'Refuerzo antirrábico' };
+  const vencida = { ...agendada, id: 11, titulo: 'Vacuna múltiple', fecha_hora: new Date(ahora - 60000).toISOString() };
+  const carnet = componenteCarnet([
+    agendada, vencida, { ...realizada, id: 12 },
+    { ...agendada, id: 13, estado: 'cancelado', titulo: 'Vacunación cancelada' },
+    { ...agendada, id: 14, mascota_id: 2, titulo: 'Vacunación de otra mascota' },
+  ]);
+  const vistaCarnet = carnet.render();
+  const textos = buscar(vistaCarnet, (node) => node.type === 'Text').map((node) => node.props.children);
+  const estados = buscar(vistaCarnet, (node) => node.type === './Badge').map((node) => node.props.label);
+  assert.ok(textos.includes('Citas de vacunación'));
+  assert.ok(textos.includes('Visitas realizadas'));
+  assert.ok(textos.includes('Refuerzo antirrábico'));
+  assert.ok(textos.includes('Vacuna múltiple'));
+  assert.ok(!textos.includes('Vacunación cancelada'));
+  assert.ok(!textos.includes('Vacunación de otra mascota'));
+  assert.ok(textos.includes('Aún no hay aplicaciones registradas.'));
+  assert.deepEqual(estados, ['Vencida', 'Programada']);
+  carnet.unmount();
+
   for (const tipo of ['vacunacion', 'desparasitacion']) {
     const fixture = componenteCarnet([{ ...realizada, tipo_visita: tipo }], '10');
     const editor = buscar(fixture.render(), node => typeof node.type === 'function' && node.type.name === 'Formulario')[0];

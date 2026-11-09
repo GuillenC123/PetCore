@@ -20,9 +20,11 @@ function encontrar(nodo, tipo) {
 const ahora = new Date(2026,9,27,12).getTime();
 const cargar = crearCargador(crearReact().react);
 const { SECCIONES_SALUD, esSeccionSalud, resumenesSalud } = cargar('src/utils/secciones-salud.ts');
+const { citasVacunacionPendientes } = cargar('src/utils/citas.ts');
 const mascota = { id: '9223372036854775807', nombre: 'Milo', especie: 'Gato', raza: 'Mestizo', edad: '2 años', imagen: null, estado: 'saludable',
   registros_peso: [{fecha:'2026-10-25',peso:4.2},{fecha:'2026-10-20',peso:4.1}], carnet: [], observaciones: [],
 };
+const carnet = [{ id: 1, tipo: 'vacuna', nombre: 'Vacuna', fecha_aplicacion: null, proxima_fecha: '29/10/2026', comprobante: null }];
 assert.equal(esSeccionSalud('peso'), true);
 assert.equal(esSeccionSalud('../perfil'), false);
 assert.equal(esSeccionSalud(undefined), false);
@@ -32,12 +34,49 @@ assert.match(resumen.peso, /4[.,]2 kg.*25\/10\/2026/);
 assert.equal(resumen.historial,'Sin eventos registrados');
 assert.equal(resumen.tratamientos,'Sin tratamientos registrados');
 assert.equal(mascota.registros_peso[0].fecha,'2026-10-25');
-const conDatos = resumenesSalud({ ...mascota, carnet:[{id:1,tipo:'vacuna',nombre:'Vacuna',fecha_aplicacion:null,proxima_fecha:'29/10/2026',comprobante:null}],
+const conDatos = resumenesSalud({ ...mascota, carnet,
   observaciones:[{id:1,tipo:'observacion',titulo:'Control de salud',descripcion:'Nota',fecha:new Date(2026,9,26).toISOString()}] },
   [{id:1,mascota_id:mascota.id,medicamento:'Medicación',inicio:'27/10/2026',duracion_dias:1,horarios:['09:00','18:00'],indicaciones:'Indicaciones',tomas:[{fecha_hora:new Date(2026,9,27,9).toISOString(),estado:'administrada'},{fecha_hora:new Date(2026,9,27,18).toISOString(),estado:'pendiente'}]}], [], ahora);
 assert.match(conDatos.vacunas,/29\/10\/2026/);
 assert.equal(conDatos.tratamientos,'1 tratamiento activo');
 assert.match(conDatos.historial,/Medicación/);
+
+const citaVacunacion = { id: 1, mascota_id: mascota.id, titulo: 'Vacunación antirrábica',
+  tipo_visita: 'vacunacion', fecha_hora: new Date(2026, 9, 28, 10).toISOString(), estado: 'programado' };
+const citaVencida = { ...citaVacunacion, id: 2, fecha_hora: new Date(2026, 9, 27, 10).toISOString(), estado: 'pendiente' };
+const citaConfirmada = { ...citaVacunacion, id: 3, fecha_hora: new Date(2026, 9, 29, 10).toISOString(), estado: 'confirmado' };
+const citasExcluidas = [
+  { ...citaVacunacion, mascota_id: '9223372036854775806' },
+  { ...citaVacunacion, estado: 'cancelado' },
+  { ...citaVacunacion, estado: 'completado' },
+  { ...citaVacunacion, tipo_visita: 'desparasitacion' },
+  { ...citaVacunacion, tipo_visita: undefined },
+  { ...citaVacunacion, fecha_hora: 'inválida' },
+];
+assert.deepEqual(citasVacunacionPendientes([citaConfirmada, ...citasExcluidas, citaVacunacion, citaVencida], mascota.id),
+  [citaVencida, citaVacunacion, citaConfirmada]);
+assert.equal(resumenesSalud(mascota, [], citasExcluidas, ahora).vacunas, resumen.vacunas);
+assert.equal(resumenesSalud(mascota, [], [citaVencida], ahora).vacunas, 'Cita de vacunación vencida · 27/10/2026');
+const conVacunacion = resumenesSalud({ ...mascota, carnet }, [], [citaVacunacion], ahora).vacunas;
+assert.match(conVacunacion, /Vacunación agendada · 28\/10\/2026/);
+assert.match(conVacunacion, /Próxima aplicación: 29\/10\/2026/);
+
+let citasActuales = [citaVacunacion];
+const { default: EstadoSalud } = cargarComponente('src/components/PetHealthStatus.tsx', (nombre) => {
+  if (nombre === 'react-native') return { Text: 'Text', View: 'View' };
+  if (nombre === '@/context/AppearanceContext') return { useAppColors: () => ({}) };
+  if (nombre === '@/context/AuthContext') return { useAuth: () => ({ tratamientos: [], citas: citasActuales }) };
+  if (nombre === '@/hooks/use-ahora') return { useAhora: () => ahora };
+  if (nombre === './Badge') return { __esModule: true, default: 'Badge' };
+  if (nombre.startsWith('@/utils/')) return cargar(`src/utils/${nombre.slice(8)}.ts`);
+  return require(nombre);
+});
+const etiquetas = () => encontrar(EstadoSalud({ mascota: { ...mascota, carnet }, compact: true }), 'Badge').map((nodo) => nodo.props.label);
+assert.deepEqual(etiquetas().sort(), ['Saludable', 'Vacuna pendiente', 'Vacunación agendada'].sort());
+citasActuales = [citaVencida];
+assert.ok(etiquetas().includes('Cita de vacunación vencida'));
+citasActuales = citasExcluidas;
+assert.deepEqual(etiquetas(), ['Saludable', 'Vacuna pendiente']);
 
 // La portada solo contiene cinco accesos, todos conservan el ID BIGINT.
 const destinos = [];

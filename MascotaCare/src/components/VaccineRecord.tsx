@@ -9,7 +9,7 @@ import type { Cita, Identificador, Mascota, RegistroCarnet } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useAhora } from '@/hooks/use-ahora';
 import { estadoProximo, pendientesCarnet } from '@/utils/carnet';
-import { interpretarFechaVisita } from '@/utils/citas';
+import { citasVacunacionPendientes, interpretarFechaVisita } from '@/utils/citas';
 import { fechaPesoHoy } from '@/utils/peso';
 import { etiquetaTipoVisita } from '@/utils/tipos-visita';
 import Badge from './Badge';
@@ -36,6 +36,7 @@ export default function VaccineRecord({ mascota, citaId }: { mascota: Mascota; c
   const styles = createStyles(AppColors);
 
   const { citas } = useAuth();
+  const citasVacunacion = citasVacunacionPendientes(citas, mascota.id);
   const visitasRealizadas = citas.filter((cita): cita is VisitaAplicacion => esVisitaAplicacion(cita, mascota.id))
     .sort((a, b) => Date.parse(b.fecha_hora) - Date.parse(a.fecha_hora));
   const visitaOrigen = visitasRealizadas.find((cita) => String(cita.id) === citaId);
@@ -54,6 +55,19 @@ export default function VaccineRecord({ mascota, citaId }: { mascota: Mascota; c
     {editor ? <Formulario mascotaId={mascota.id} edicion={editor} cerrar={(guardado) => { setEditor(null); setMensaje(guardado ? 'Carnet guardado.' : ''); }} /> : <>
       <Boton label="Añadir registro" onPress={() => { setMensaje(''); setEditor({}); }} />
       {!!mensaje && <Text accessibilityRole="alert" style={styles.text}>{mensaje}</Text>}
+      {citasVacunacion.length > 0 && <>
+        <Text style={styles.label}>Citas de vacunación</Text>
+        {citasVacunacion.map((cita) => {
+          const fecha = new Date(cita.fecha_hora);
+          const vencida = fecha.getTime() < ahora;
+          const hora = fecha.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+          return <View key={cita.id} style={styles.card}>
+            <Badge label={vencida ? 'Vencida' : 'Programada'} tone={vencida ? 'danger' : 'info'} />
+            <Text style={styles.label}>{cita.titulo}</Text>
+            <Text style={styles.text}>{fechaPesoHoy(fecha)} · {hora}</Text>
+          </View>;
+        })}
+      </>}
       {visitasRealizadas.length > 0 && <View style={styles.card}>
         <Text style={styles.label}>Visitas realizadas</Text>
         <Text style={styles.text}>Puedes completar el carnet desde una visita de vacunación o desparasitación. Revisa el historial para evitar registrar la misma aplicación dos veces.</Text>
@@ -65,7 +79,7 @@ export default function VaccineRecord({ mascota, citaId }: { mascota: Mascota; c
         </View>)}
       </View>}
       <Text style={styles.label}>Próximas aplicaciones</Text>
-      {!pendientes.length && <Text style={styles.text}>No hay próximas fechas registradas.</Text>}
+      {!pendientes.length && <Text style={styles.text}>No hay próximas fechas registradas en el carnet.</Text>}
       {pendientes.map((r) => {
         const estado = estadoProximo(r.proxima_fecha!, new Date(ahora));
         return <View key={r.id} style={styles.card}>

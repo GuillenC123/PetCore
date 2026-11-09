@@ -25,7 +25,7 @@ const secciones: {
   {
     titulo: 'Estados de salud y cuidados',
     icono: 'heart-outline',
-    descripcion: 'La sección Salud muestra Saludable, Malestar o Salud sin registrar. Los cuidados aparecen en etiquetas independientes: En tratamiento, Vacuna pendiente y Desparasitación pendiente. Pueden mostrarse al mismo tiempo. Una vacuna pendiente se señala como vencida cuando pasa su fecha. Agendar o completar una visita no cambia la salud de la mascota. El tipo de visita y su estado son independientes de la salud y de los cuidados pendientes.',
+    descripcion: 'La sección Salud muestra Saludable, Malestar o Salud sin registrar. Los cuidados tienen sus propias etiquetas y pueden mostrarse al mismo tiempo. Al agendar una cita de tipo Vacunación, la ficha de esa mascota muestra Vacunación agendada. Si pasa el horario y la cita sigue pendiente, aparece como vencida. Las fechas del carnet se muestran por separado. Agendar o completar una visita no cambia el estado de salud de la mascota.',
   },
   {
     titulo: 'Tratamientos y medicamentos',

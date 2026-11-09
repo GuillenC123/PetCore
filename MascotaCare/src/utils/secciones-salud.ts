@@ -1,6 +1,7 @@
 import type { AppPalette } from '@/constants/theme';
 import type { Cita, Mascota, Tratamiento } from '../types';
 import { pendientesCarnet } from './carnet';
+import { citasVacunacionPendientes } from './citas';
 import { crearHistorial } from './historial';
 import { edadMascota } from './salud';
 
@@ -20,6 +21,14 @@ export function esSeccionSalud(valor: unknown): valor is SeccionSalud {
 export function resumenesSalud(mascota: Mascota, tratamientos: Tratamiento[], citas: Cita[], ahora = Date.now()): Record<SeccionSalud, string> {
   const peso = [...(mascota.registros_peso ?? [])].sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
   const siguiente = pendientesCarnet(mascota.carnet ?? [])[0];
+  const [citaVacunacion] = citasVacunacionPendientes(citas, mascota.id);
+  const vacunas: string[] = [];
+  if (citaVacunacion) {
+    const fecha = new Date(citaVacunacion.fecha_hora);
+    const estado = fecha.getTime() < ahora ? 'Cita de vacunación vencida' : 'Vacunación agendada';
+    vacunas.push(`${estado} · ${fecha.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' })}`);
+  }
+  if (siguiente) vacunas.push(`Próxima aplicación: ${siguiente.proxima_fecha}`);
   const propios = tratamientos.filter((t) => t.mascota_id === mascota.id);
   const activos = propios.filter((t) => {
     const primera = t.tomas[0], ultima = t.tomas[t.tomas.length - 1];
@@ -32,7 +41,7 @@ export function resumenesSalud(mascota: Mascota, tratamientos: Tratamiento[], ci
     datos: `${edadMascota(mascota)} · ${mascota.alergias?.trim() ? 'Alergias registradas' : 'Consultar datos básicos'}`,
     peso: peso ? `${peso.peso.toLocaleString('es-PE')} kg · ${peso.fecha.split('-').reverse().join('/')}`
       : mascota.peso != null ? `Último peso: ${mascota.peso.toLocaleString('es-PE')} kg` : 'Sin mediciones registradas',
-    vacunas: siguiente ? `Próxima aplicación: ${siguiente.proxima_fecha}` : 'Sin próximas aplicaciones registradas',
+    vacunas: vacunas.join(' · ') || 'Sin próximas aplicaciones registradas',
     tratamientos: activos.length ? `${activos.length} ${activos.length === 1 ? 'tratamiento activo' : 'tratamientos activos'}`
       : propios.length ? 'Sin tratamientos activos · Ver registros' : 'Sin tratamientos registrados',
     historial: evento ? `${evento.titulo} · ${new Date(evento.fecha).toLocaleDateString('es-PE')}` : 'Sin eventos registrados',
