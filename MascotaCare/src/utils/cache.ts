@@ -77,6 +77,7 @@ function datosClinicos(dato: Record<string, unknown>, mascota: Mascota) {
       fecha_aplicacion: r.fecha_aplicacion === null ? null : fechaLocal(r.fecha_aplicacion),
       proxima_fecha: r.proxima_fecha === null ? null : fechaLocal(r.proxima_fecha), comprobante: null,
       ...(r.anterior_id != null && { anterior_id: entero(r.anterior_id) }),
+      ...(r.cita_id != null && { cita_id: normalizarIdentificador(r.cita_id) }),
     };
   });
   if (dato.observaciones !== undefined) mascota.observaciones = listaCache(dato.observaciones, (valor): ObservacionSalud => {

@@ -186,6 +186,7 @@ export interface RegistroCarnet {
   proxima_fecha: string | null;
   comprobante: string | null;
   anterior_id?: number;
+  cita_id?: Identificador;
 }
 export interface RegistroPeso {
   /** Fecha local ISO, sin hora: AAAA-MM-DD. Un registro por día. */

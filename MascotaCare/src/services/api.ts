@@ -105,6 +105,7 @@ function mascotaApi(dato: MascotaRespuesta): Mascota {
   return {
     ...mascota, id: normalizarIdentificador(dato.id), estado_salud: dato.estado_salud ?? undefined,
     carnet: (salud?.carnet ?? dato.carnet)?.map((r) => ({ ...r,
+      ...(r.cita_id != null && { cita_id: normalizarIdentificador(r.cita_id) }),
       fecha_aplicacion: r.fecha_aplicacion && fechaClinicaLocal(r.fecha_aplicacion),
       proxima_fecha: r.proxima_fecha && fechaClinicaLocal(r.proxima_fecha),
     })),

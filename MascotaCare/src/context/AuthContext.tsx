@@ -355,6 +355,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const mascota = mascotas.find((m) => m.id === mascotaId);
     if (!mascota) throw new Error('Mascota no encontrada.');
     if (id !== undefined && !mascota.carnet?.some((r) => r.id === id)) throw new Error('Registro no encontrado.');
+    if (datos.cita_id !== undefined) {
+      const visita = citas.find((cita) => cita.id === datos.cita_id && cita.mascota_id === mascotaId);
+      const tipo = datos.tipo === 'vacuna' ? 'vacunacion' : 'desparasitacion';
+      if (!datos.fecha_aplicacion || visita?.estado !== 'completado' || visita.tipo_visita !== tipo) {
+        throw new Error('Selecciona una aplicación del mismo tipo que la visita realizada.');
+      }
+      if (mascota.carnet?.some((r) => r.id !== id && r.cita_id === datos.cita_id)) {
+        throw new Error('La aplicación de esta visita ya está registrada.');
+      }
+    }
     if (datos.anterior_id !== undefined && !mascota.carnet?.some((r) => r.id === datos.anterior_id)) throw new Error('Aplicación anterior no encontrada.');
     if (datos.anterior_id !== undefined) {
       const anterior = mascota.carnet!.find((r) => r.id === datos.anterior_id)!;
@@ -384,7 +394,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     cambiosLocales.current.mascotas.add(String(mascotaId));
     setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, carnet: id === undefined
       ? [...(m.carnet ?? []), registro] : (m.carnet ?? []).map((r) => r.id === id ? registro : r) } : m));
-  }, [mascotas, token, conectado, confirmarCambio]);
+  }, [mascotas, citas, token, conectado, confirmarCambio]);
   const registrarPeso = React.useCallback(async (id: Identificador, peso: number, fecha: string) => {
     if (!mascotas.some((m) => m.id === id)) throw new Error('Mascota no encontrada.');
     const registro = crearRegistroPeso(peso, fecha);
