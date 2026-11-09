@@ -76,7 +76,7 @@ async function main() {
   assert.ok(Number.isFinite(Date.parse(guardada.actualizadoEn)));
   const serializada = almacen.valores.get(clave(usuario));
   assert.ok(!serializada.includes('no-guardar'));
-  assert.ok(!Object.hasOwn(guardada.datos.mascotas[0], 'peso'));
+  assert.equal(guardada.datos.mascotas[0].peso, 10);
   assert.deepEqual(await storage.leerCache({ usuarioId: '1', origen: 'api' }), { estado: 'disponible', cache: guardada });
 
   // Una instancia nueva no depende de datos guardados en memoria por el servicio.

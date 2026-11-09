@@ -1,6 +1,7 @@
-import type { Cita, DatosApp, Mascota, Recordatorio } from '../types';
+import type { Cita, DatosApp, Mascota, Recordatorio, RegistroCarnet, RegistroPeso, ObservacionSalud, Tratamiento, Toma } from '../types';
 import { normalizarIdentificador } from './identificadores';
 import { esTipoVisita } from './tipos-visita';
+import { interpretarFechaVisita } from './citas';
 
 export function objetoCache(valor: unknown): Record<string, unknown> {
   if (valor === null || typeof valor !== 'object' || Array.isArray(valor)) {
@@ -39,13 +40,73 @@ export function fechaIsoCache(valor: unknown): string {
   return fecha;
 }
 
+function entero(valor: unknown): number {
+  if (typeof valor !== 'number' || !Number.isSafeInteger(valor)) throw new Error('Entero inválido en la caché.');
+  return valor;
+}
+
+function fechaLocal(valor: unknown): string {
+  const fecha = texto(valor);
+  if (!interpretarFechaVisita(fecha, '00:00')) throw new Error('Fecha clínica inválida en la caché.');
+  return fecha;
+}
+
+function pesoCache(valor: unknown): number {
+  if (typeof valor !== 'number' || !Number.isFinite(valor) || valor <= 0) throw new Error('Peso inválido en la caché.');
+  return valor;
+}
+
+function datosClinicos(dato: Record<string, unknown>, mascota: Mascota) {
+  if (dato.peso !== undefined) mascota.peso = dato.peso === null ? null : pesoCache(dato.peso);
+  if (dato.nacimiento !== undefined) mascota.nacimiento = dato.nacimiento === null ? null : fechaLocal(dato.nacimiento);
+  if (dato.sexo !== undefined) mascota.sexo = enumeracion(dato.sexo, ['macho', 'hembra', 'desconocido']);
+  if (dato.alergias !== undefined) mascota.alergias = texto(dato.alergias, true);
+  if (dato.condiciones !== undefined) mascota.condiciones = texto(dato.condiciones, true);
+  if (dato.registros_peso !== undefined) {
+    if (!Array.isArray(dato.registros_peso)) throw new Error('Historial de peso inválido.');
+    mascota.registros_peso = dato.registros_peso.map((valor): RegistroPeso => {
+      const r = objetoCache(valor);
+      const fecha = texto(r.fecha);
+      if (!fechaDia(fecha)) throw new Error('Fecha de peso inválida.');
+      return { fecha, peso: pesoCache(r.peso) };
+    });
+  }
+  if (dato.carnet !== undefined) mascota.carnet = listaCache(dato.carnet, (valor): RegistroCarnet => {
+    const r = objetoCache(valor);
+    return { id: entero(r.id), tipo: enumeracion(r.tipo, ['vacuna', 'desparasitacion']), nombre: texto(r.nombre),
+      fecha_aplicacion: r.fecha_aplicacion === null ? null : fechaLocal(r.fecha_aplicacion),
+      proxima_fecha: r.proxima_fecha === null ? null : fechaLocal(r.proxima_fecha), comprobante: null,
+      ...(r.anterior_id != null && { anterior_id: entero(r.anterior_id) }),
+    };
+  });
+  if (dato.observaciones !== undefined) mascota.observaciones = listaCache(dato.observaciones, (valor): ObservacionSalud => {
+    const o = objetoCache(valor);
+    return { id: entero(o.id), tipo: enumeracion(o.tipo, ['observacion', 'consulta']), titulo: texto(o.titulo),
+      descripcion: texto(o.descripcion, true), fecha: fechaIsoCache(o.fecha) };
+  });
+  if (dato.tratamientos_salud !== undefined) mascota.tratamientos_salud = listaCache(dato.tratamientos_salud, (valor): Tratamiento => {
+    const t = objetoCache(valor);
+    if (!Array.isArray(t.horarios) || !Array.isArray(t.tomas)) throw new Error('Tratamiento inválido.');
+    return { id: entero(t.id), mascota_id: mascota.id, medicamento: texto(t.medicamento), indicaciones: texto(t.indicaciones),
+      inicio: fechaLocal(t.inicio), duracion_dias: entero(t.duracion_dias), horarios: t.horarios.map((h) => texto(h)),
+      tomas: t.tomas.map((valor): Toma => {
+        const toma = objetoCache(valor);
+        return { fecha_hora: fechaIsoCache(toma.fecha_hora), estado: enumeracion(toma.estado, ['pendiente', 'administrada', 'omitida']),
+          ...(toma.registrada_en != null && { registrada_en: fechaIsoCache(toma.registrada_en) }) };
+      }),
+    };
+  });
+}
+
 function mascotaCache(valor: unknown): Mascota {
   const dato = objetoCache(valor);
-  return {
+  const mascota: Mascota = {
     id: normalizarIdentificador(dato.id), nombre: texto(dato.nombre), raza: texto(dato.raza),
     especie: texto(dato.especie), edad: texto(dato.edad), imagen: textoNullable(dato.imagen),
     estado: enumeracion(dato.estado, ['saludable', 'malestar', 'vacuna_pendiente', 'en_tratamiento']),
   };
+  datosClinicos(dato, mascota);
+  return mascota;
 }
 
 function citaCache(valor: unknown): Cita {
@@ -96,7 +157,7 @@ function listaCache<T extends { id: number | string }>(valor: unknown, convertir
   return lista;
 }
 
-/** Selecciona los campos de las respuestas actuales; no serializa sesión ni ediciones de salud. */
+/** Selecciona los campos de las respuestas actuales; excluye sesión y archivos locales. */
 export function prepararDatosCache(valor: unknown): DatosApp {
   const dato = objetoCache(valor);
   const mascotas = listaCache(dato.mascotas, mascotaCache);
