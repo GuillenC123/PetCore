@@ -80,6 +80,14 @@ function adaptar<T>(transformar: () => T): T {
 
 type MascotaRespuesta = Mascota & { datos_salud?: { carnet?: RegistroCarnet[]; observaciones?: ObservacionSalud[]; tratamientos?: Tratamiento[] } };
 
+function fechaClinicaLocal(fecha: string): string {
+  return fecha.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
+}
+
+function fechaClinicaIso(fecha: string): string {
+  return fecha.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3-$2-$1');
+}
+
 function mascotaApi(dato: MascotaRespuesta): Mascota {
   if (typeof dato.nombre !== 'string' || typeof dato.raza !== 'string' ||
       typeof dato.especie !== 'string' || typeof dato.edad !== 'string' ||
@@ -96,9 +104,14 @@ function mascotaApi(dato: MascotaRespuesta): Mascota {
   const { datos_salud, ...mascota } = dato;
   return {
     ...mascota, id: normalizarIdentificador(dato.id),
-    carnet: salud?.carnet ?? dato.carnet,
+    carnet: (salud?.carnet ?? dato.carnet)?.map((r) => ({ ...r,
+      fecha_aplicacion: r.fecha_aplicacion && fechaClinicaLocal(r.fecha_aplicacion),
+      proxima_fecha: r.proxima_fecha && fechaClinicaLocal(r.proxima_fecha),
+    })),
     observaciones: salud?.observaciones ?? dato.observaciones,
-    tratamientos_salud: salud?.tratamientos ?? dato.tratamientos_salud,
+    tratamientos_salud: (salud?.tratamientos ?? dato.tratamientos_salud)?.map((t) => ({
+      ...t, mascota_id: normalizarIdentificador(t.mascota_id), inicio: fechaClinicaLocal(t.inicio),
+    })),
   };
 }
 
@@ -270,9 +283,12 @@ export type DatosSaludRemotos = Partial<Pick<Mascota, 'carnet' | 'observaciones'
 /** Persiste colecciones clínicas estructuradas; los archivos locales no viajan a la API. */
 export async function apiActualizarSalud(token: string, id: Identificador, datos: DatosSaludRemotos): Promise<Mascota> {
   const cuerpo = {
-    ...(datos.carnet === undefined ? {} : { carnet: datos.carnet }),
+    ...(datos.carnet === undefined ? {} : { carnet: datos.carnet.map(({ comprobante: _comprobante, ...r }) => ({ ...r,
+      fecha_aplicacion: r.fecha_aplicacion && fechaClinicaIso(r.fecha_aplicacion),
+      proxima_fecha: r.proxima_fecha && fechaClinicaIso(r.proxima_fecha),
+    })) }),
     ...(datos.observaciones === undefined ? {} : { observaciones: datos.observaciones }),
-    ...(datos.tratamientos_salud === undefined ? {} : { tratamientos: datos.tratamientos_salud }),
+    ...(datos.tratamientos_salud === undefined ? {} : { tratamientos: datos.tratamientos_salud.map((t) => ({ ...t, inicio: fechaClinicaIso(t.inicio) })) }),
   };
   const respuesta = await request<MascotaRespuesta>(`/mascotas/${encodeURIComponent(id)}/salud`, {
     method: 'PUT', headers: autorizar(token), body: JSON.stringify(cuerpo),
