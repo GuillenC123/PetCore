@@ -28,7 +28,7 @@ export default function RecordatoriosScreen() {
   const AppColors = useAppColors();
   const styles = createStyles(AppColors);
 
-  const { recordatorios, tacharRecordatorio, posponerRecordatorio, eliminarRecordatorio, conectado } = useAuth();
+  const { citas, recordatorios, tacharRecordatorio, posponerRecordatorio, eliminarRecordatorio, conectado } = useAuth();
   const ahora = useAhora();
   const [editor, setEditor] = useState<Recordatorio | 'nuevo' | null>(null);
   const [mensaje, setMensaje] = useState('');
@@ -102,7 +102,7 @@ export default function RecordatoriosScreen() {
           <Text style={styles.empty}>No tienes recordatorios.</Text>
         ) : (
           <AdaptiveColumns>{ordenados.map((r) => (
-            <ReminderCard key={r.id} recordatorio={r} disabled={guardado.guardando} onToggle={manejarToggle} ahora={ahora} onEdit={setEditor} onPostpone={posponer} onDelete={eliminar} />
+            <ReminderCard key={r.id} recordatorio={r} disabled={guardado.guardando || citas.some((cita) => cita.id === r.cita_id && ['cancelado', 'completado'].includes(cita.estado))} onToggle={manejarToggle} ahora={ahora} onEdit={setEditor} onPostpone={posponer} onDelete={eliminar} />
           ))}</AdaptiveColumns>
         )}
         </>}

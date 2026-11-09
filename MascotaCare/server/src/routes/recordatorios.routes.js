@@ -92,6 +92,14 @@ router.put('/:id', validar(esquemas.recordatorio, { parcial: true }), async (req
 
     const actual = existente.rows[0];
     const cambios = { ...req.body };
+    if (actual.cita_id != null) {
+      const visita = await conexion.query('SELECT estado FROM CitaMedica WHERE id = $1 AND usuario_id = $2', [actual.cita_id, req.usuario.id]);
+      if (!visita.rowCount || ['cancelado', 'completado'].includes(visita.rows[0].estado)) {
+        await conexion.query('ROLLBACK');
+        transaccionActiva = false;
+        return res.status(409).json({ error: 'La cita ya está cerrada. Su recordatorio se conserva como completado.' });
+      }
+    }
     if (actual.cita_id != null && (
       (cambios.mascota_id !== undefined && String(cambios.mascota_id) !== String(actual.mascota_id)) ||
       (cambios.tipo !== undefined && cambios.tipo !== actual.tipo)

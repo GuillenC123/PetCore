@@ -16,6 +16,8 @@ export function crearAgenda(citas: Cita[], tratamientos: Tratamiento[], recordat
     titulo: t.medicamento, detalle: t.indicaciones, fecha: toma.fecha_hora,
   })));
   recordatorios.filter((r) => !r.completado).forEach((r) => {
+    const visita = r.cita_id == null ? undefined : citas.find((c) => c.id === r.cita_id);
+    if (visita?.estado === 'cancelado' || visita?.estado === 'completado') return;
     const fecha = fechaRecordatorio(r.vence_en);
     if (!fecha) return;
     // La visita y su aviso original se muestran una sola vez. Un aviso pospuesto conserva su fecha propia.
