@@ -214,7 +214,7 @@ export async function apiGetDatos(token: string, signal?: AbortSignal): Promise<
 
 export async function apiTacharRecordatorio(token: string, id: Identificador, completado: boolean): Promise<Recordatorio> {
   const datos = await request<Recordatorio>(`/recordatorios/${id}`, {
-    method: 'PUT', headers: autorizar(token), body: JSON.stringify({ completado }),
+    method: 'PUT', headers: autorizar(token), body: JSON.stringify({ completado, ...(completado && { zona_horaria: Intl.DateTimeFormat().resolvedOptions().timeZone }) }),
   });
   return adaptar(() => recordatorioApi(datos));
 }

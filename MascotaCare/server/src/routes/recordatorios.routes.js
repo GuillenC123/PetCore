@@ -15,9 +15,20 @@ async function mascotaPerteneceAUsuario(conexion, usuarioId, mascotaId) {
   return resultado.rowCount > 0;
 }
 
-function siguienteOcurrencia(valor, repeticion, diaOriginal, ahora) {
-  const fecha = new Date(valor);
-  const limite = new Date(ahora);
+function relojLocal(zona) {
+  const formato = new Intl.DateTimeFormat('en', { timeZone: zona, timeZoneName: 'longOffset' });
+  return (instante) => {
+    const nombre = formato.formatToParts(instante).find((p) => p.type === 'timeZoneName').value;
+    if (nombre === 'GMT') return 0;
+    const signo = nombre[3] === '-' ? -1 : 1;
+    return signo * (Number(nombre.slice(4, 6)) * 60 + Number(nombre.slice(7, 9))) * 60000;
+  };
+}
+
+function siguienteOcurrencia(valor, repeticion, diaOriginal, ahora, desfase) {
+  const inicial = new Date(valor).getTime();
+  const fecha = new Date(inicial + desfase(inicial));
+  let instante;
   do {
     if (repeticion === 'mensual') {
       fecha.setUTCDate(1);
@@ -27,8 +38,13 @@ function siguienteOcurrencia(valor, repeticion, diaOriginal, ahora) {
     } else {
       fecha.setUTCDate(fecha.getUTCDate() + (repeticion === 'semanal' ? 7 : 1));
     }
-  } while (fecha <= limite);
-  return fecha.toISOString();
+    const civil = fecha.getTime();
+    const estimado = civil - desfase(civil);
+    instante = civil - desfase(estimado);
+    // Al adelantar el reloj, una hora local inexistente pasa al siguiente horario válido.
+    if (instante + desfase(instante) < civil) instante = estimado;
+  } while (instante <= ahora);
+  return new Date(instante).toISOString();
 }
 
 router.get('/', validar(esquemas.filtroRecordatorios, { origen: 'query' }), async (req, res) => {
@@ -91,7 +107,12 @@ router.put('/:id', validar(esquemas.recordatorio, { parcial: true }), async (req
     }
 
     const actual = existente.rows[0];
-    const cambios = { ...req.body };
+    const { zona_horaria = 'UTC', ...cambios } = req.body;
+    const desfase = relojLocal(zona_horaria);
+    const diaLocal = (valor) => {
+      const instante = new Date(valor).getTime();
+      return new Date(instante + desfase(instante)).getUTCDate();
+    };
     if (actual.cita_id != null) {
       const visita = await conexion.query('SELECT estado FROM CitaMedica WHERE id = $1 AND usuario_id = $2', [actual.cita_id, req.usuario.id]);
       if (!visita.rowCount || ['cancelado', 'completado'].includes(visita.rows[0].estado)) {
@@ -115,14 +136,14 @@ router.put('/:id', validar(esquemas.recordatorio, { parcial: true }), async (req
     }
 
     if (cambios.completado === true && actual.repeticion !== 'ninguna') {
-      const dia = actual.dia_repeticion ?? new Date(actual.vence_en).getUTCDate();
+      const dia = actual.dia_repeticion ?? diaLocal(actual.vence_en);
       cambios.completado = false;
-      cambios.vence_en = siguienteOcurrencia(actual.vence_en, actual.repeticion, dia, Date.now());
+      cambios.vence_en = siguienteOcurrencia(actual.vence_en, actual.repeticion, dia, Date.now(), desfase);
       cambios.ultima_realizacion = new Date().toISOString();
       cambios.dia_repeticion = dia;
     }
     if (cambios.vence_en !== undefined && cambios.dia_repeticion === undefined && cambios.repeticion === 'mensual') {
-      cambios.dia_repeticion = new Date(cambios.vence_en).getUTCDate();
+      cambios.dia_repeticion = diaLocal(cambios.vence_en);
     }
 
     const campos = Object.keys(cambios);

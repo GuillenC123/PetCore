@@ -47,7 +47,11 @@ module.exports = {
   peso: { peso: { ...peso, nullable: false }, fecha: campo(diaPasado, "Ingresa una fecha válida que no sea futura (AAAA-MM-DD).") },
   cita,
   crearCita: { ...cita, mascota_id: identificador },
-  recordatorio,
+  recordatorio: { ...recordatorio, zona_horaria: campo((valor) => {
+    if (typeof valor !== 'string' || valor.length > 80) return false;
+    try { new Intl.DateTimeFormat('es', { timeZone: valor }); return true; }
+    catch { return false; }
+  }, 'Zona horaria inválida.') },
   crearRecordatorio: { ...recordatorio },
   paramsId: { id: identificador },
   filtroCitas: { mascota_id: identificador },
