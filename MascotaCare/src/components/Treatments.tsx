@@ -93,7 +93,7 @@ function TratamientoCard({ tratamiento: t }: { tratamiento: Tratamiento }) {
   const sinRegistrar = t.tomas.filter((toma) => toma.estado === 'pendiente' && new Date(toma.fecha_hora).getTime() <= ahora).length;
   const marcar = async (fecha: string, estado: EstadoToma) => {
     try {
-      await marcarToma(t.id, fecha, estado);
+      await marcarToma(t.id, fecha, estado, t.mascota_id);
       setMensaje(estado === 'pendiente' ? 'Registro deshecho.' : `Toma marcada como ${estado}.`);
     } catch (err) { setMensaje(err instanceof Error ? err.message : 'No se pudo registrar la toma.'); }
   };

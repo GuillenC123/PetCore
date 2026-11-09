@@ -72,6 +72,12 @@ import type {
  * Mensaje profesional y seguro cuando el servidor no está disponible. NO revela
  * credenciales ni detalles internos por seguridad.
  */
+function reservarIdClinico(contador: { current: number }, registros: { id: number }[]): number {
+  const siguiente = registros.reduce((id, registro) => Math.max(id, registro.id + 1), contador.current);
+  contador.current = siguiente + 1;
+  return siguiente;
+}
+
 function mensajeServidorNoDisponible(): string {
   return 'No se pudo conectar con el servidor. Asegúrate de haber iniciado la API local (server) e inténtalo de nuevo.';
 }
@@ -90,7 +96,7 @@ interface AuthContextValue {
   guardarCarnet: (mascotaId: Identificador, datos: Omit<RegistroCarnet, 'id'>, id?: number) => Promise<void>;
   tratamientos: Tratamiento[];
   agregarTratamiento: (datos: NuevoTratamiento) => Promise<void>;
-  marcarToma: (tratamientoId: number, fecha: string, estado: EstadoToma) => Promise<void>;
+  marcarToma: (tratamientoId: number, fecha: string, estado: EstadoToma, mascotaId?: Identificador) => Promise<void>;
   usuario: Usuario | null;
   token: string | null;
   conectado: boolean;
@@ -161,8 +167,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const versionSesion = React.useRef(0);
   const agregarTratamiento = React.useCallback(async (datos: NuevoTratamiento) => {
     if (!mascotas.some((m) => m.id === datos.mascota_id)) throw new Error('Selecciona una mascota registrada.');
-    const tratamiento = crearTratamiento(datos, siguienteTratamiento.current);
-    siguienteTratamiento.current++;
+    const id = reservarIdClinico(siguienteTratamiento, tratamientos);
+    const tratamiento = crearTratamiento(datos, id);
     const lista = [...tratamientos.filter((t) => t.mascota_id === datos.mascota_id), tratamiento];
     const sesion = versionSesion.current;
     if (token && conectado && esIdentificadorRemoto(datos.mascota_id)) {
@@ -176,8 +182,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     cambiosLocales.current.mascotas.add(String(datos.mascota_id));
     setTratamientos((prev) => [...prev, tratamiento]);
   }, [mascotas, tratamientos, token, conectado]);
-  const marcarToma = React.useCallback(async (id: number, fecha: string, estado: EstadoToma) => {
-    const tratamiento = tratamientos.find((t) => t.id === id);
+  const marcarToma = React.useCallback(async (id: number, fecha: string, estado: EstadoToma, mascotaId?: Identificador) => {
+    const coincidencias = tratamientos.filter((t) => t.id === id && (mascotaId === undefined || t.mascota_id === mascotaId));
+    if (coincidencias.length > 1) throw new Error('Hay tratamientos con identificadores duplicados.');
+    const [tratamiento] = coincidencias;
     if (!tratamiento) throw new Error('Tratamiento no encontrado.');
     const ahora = Date.now();
     const actualizado = registrarToma(tratamiento, fecha, estado, ahora);
@@ -192,7 +200,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setHayCambiosLocales(true);
     cambiosLocales.current.mascotas.add(String(tratamiento.mascota_id));
-    setTratamientos((prev) => prev.map((t) => t.id === id ? actualizado : t));
+    setTratamientos((prev) => prev.map((t) => t.id === id && t.mascota_id === tratamiento.mascota_id ? actualizado : t));
   }, [tratamientos, token, conectado]);
 
   // IDs negativos para que las mascotas locales no colisionen con PostgreSQL.
@@ -203,7 +211,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     validarObservacion(datos);
     const mascota = mascotas.find((m) => m.id === mascotaId);
     if (!mascota) throw new Error('Mascota no encontrada.');
-    const observacion = { ...datos, titulo: datos.titulo.trim(), descripcion: datos.descripcion.trim(), id: siguienteObservacion.current++ };
+    const observacion = { ...datos, titulo: datos.titulo.trim(), descripcion: datos.descripcion.trim(), id: reservarIdClinico(siguienteObservacion, mascota.observaciones ?? []) };
     const lista = [...(mascota.observaciones ?? []), observacion];
     const sesion = versionSesion.current;
     if (token && conectado && esIdentificadorRemoto(mascotaId)) {
@@ -315,7 +323,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (siguiente && (!datos.fecha_aplicacion || interpretarFechaVisita(datos.fecha_aplicacion, '00:00')! >= interpretarFechaVisita(siguiente.fecha_aplicacion!, '00:00')!)) {
       throw new Error('Conserva una fecha anterior a la siguiente aplicación registrada.');
     }
-    const registro = { ...datos, nombre: datos.nombre.trim(), id: id ?? siguienteCarnet.current++ };
+    const registro = { ...datos, nombre: datos.nombre.trim(), id: id ?? reservarIdClinico(siguienteCarnet, mascota.carnet ?? []) };
     const lista = id === undefined ? [...(mascota.carnet ?? []), registro] : (mascota.carnet ?? []).map((r) => r.id === id ? registro : r);
     const sesion = versionSesion.current;
     if (token && conectado && esIdentificadorRemoto(mascotaId)) {

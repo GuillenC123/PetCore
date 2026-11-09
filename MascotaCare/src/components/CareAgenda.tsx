@@ -104,8 +104,8 @@ export default function CareAgenda({ initialFilter = 'Hoy', compact = false, eve
         {e.tipo === 'medicamento' && <>
           {futuro && <Text style={styles.hint}>Podrás registrar esta toma cuando llegue su horario.</Text>}
           <View style={styles.actionRow}>
-            <Boton label="Administrada" variante="success" icono="checkmark-outline" disabled={guardado.guardando || futuro} onPress={() => ejecutar(() => marcarToma(e.id, e.fecha, 'administrada'))} />
-            <Boton label="Omitida" variante="secondary" icono="remove-outline" disabled={guardado.guardando || futuro} onPress={() => ejecutar(() => marcarToma(e.id, e.fecha, 'omitida'))} />
+            <Boton label="Administrada" variante="success" icono="checkmark-outline" disabled={guardado.guardando || futuro} onPress={() => ejecutar(() => marcarToma(e.id, e.fecha, 'administrada', e.mascota_id ?? undefined))} />
+            <Boton label="Omitida" variante="secondary" icono="remove-outline" disabled={guardado.guardando || futuro} onPress={() => ejecutar(() => marcarToma(e.id, e.fecha, 'omitida', e.mascota_id ?? undefined))} />
           </View>
         </>}
         {e.tipo === 'recordatorio' && <View style={styles.actionRow}>
