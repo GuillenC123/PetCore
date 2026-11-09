@@ -169,12 +169,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!mascotas.some((m) => m.id === datos.mascota_id)) throw new Error('Selecciona una mascota registrada.');
     const id = reservarIdClinico(siguienteTratamiento, tratamientos);
     const tratamiento = crearTratamiento(datos, id);
-    const lista = [...tratamientos.filter((t) => t.mascota_id === datos.mascota_id), tratamiento];
+    const anteriores = tratamientos.filter((t) => t.mascota_id === datos.mascota_id);
+    const lista = [...anteriores, tratamiento];
     const sesion = versionSesion.current;
     if (token && conectado && esIdentificadorRemoto(datos.mascota_id)) {
-      const mascota = await apiActualizarSalud(token, datos.mascota_id, { tratamientos_salud: lista });
+      const mascota = await apiActualizarSalud(token, datos.mascota_id, { tratamientos_salud: lista }, {
+        tratamientos_salud: anteriores,
+      });
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-      setMascotas((prev) => prev.map((m) => m.id === datos.mascota_id ? { ...m, ...mascota } : m));
+      setMascotas((prev) => prev.map((m) => m.id === datos.mascota_id ? { ...m, tratamientos_salud: mascota.tratamientos_salud } : m));
       setTratamientos((prev) => [...prev.filter((t) => t.mascota_id !== datos.mascota_id), ...(mascota.tratamientos_salud ?? [])]);
       return;
     }
@@ -189,12 +192,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!tratamiento) throw new Error('Tratamiento no encontrado.');
     const ahora = Date.now();
     const actualizado = registrarToma(tratamiento, fecha, estado, ahora);
-    const lista = tratamientos.filter((t) => t.mascota_id === tratamiento.mascota_id).map((t) => t.id === id ? actualizado : t);
+    const anteriores = tratamientos.filter((t) => t.mascota_id === tratamiento.mascota_id);
+    const lista = anteriores.map((t) => t.id === id ? actualizado : t);
     const sesion = versionSesion.current;
     if (token && conectado && esIdentificadorRemoto(tratamiento.mascota_id)) {
-      const mascota = await apiActualizarSalud(token, tratamiento.mascota_id, { tratamientos_salud: lista });
+      const mascota = await apiActualizarSalud(token, tratamiento.mascota_id, { tratamientos_salud: lista }, {
+        tratamientos_salud: anteriores,
+      });
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-      setMascotas((prev) => prev.map((m) => m.id === tratamiento.mascota_id ? { ...m, ...mascota } : m));
+      setMascotas((prev) => prev.map((m) => m.id === tratamiento.mascota_id ? { ...m, tratamientos_salud: mascota.tratamientos_salud } : m));
       setTratamientos((prev) => [...prev.filter((t) => t.mascota_id !== tratamiento.mascota_id), ...(mascota.tratamientos_salud ?? [])]);
       return;
     }
@@ -215,9 +221,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const lista = [...(mascota.observaciones ?? []), observacion];
     const sesion = versionSesion.current;
     if (token && conectado && esIdentificadorRemoto(mascotaId)) {
-      const guardada = await apiActualizarSalud(token, mascotaId, { observaciones: lista });
+      const guardada = await apiActualizarSalud(token, mascotaId, { observaciones: lista }, { observaciones: mascota.observaciones ?? [] });
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
-      setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, ...guardada } : m));
+      setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, observaciones: guardada.observaciones } : m));
       return;
     }
     setHayCambiosLocales(true);
@@ -327,11 +333,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const lista = id === undefined ? [...(mascota.carnet ?? []), registro] : (mascota.carnet ?? []).map((r) => r.id === id ? registro : r);
     const sesion = versionSesion.current;
     if (token && conectado && esIdentificadorRemoto(mascotaId)) {
-      const guardada = await apiActualizarSalud(token, mascotaId, { carnet: lista });
+      const guardada = await apiActualizarSalud(token, mascotaId, { carnet: lista }, { carnet: mascota.carnet ?? [] });
       if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
       const comprobantes = new Map(lista.map((r) => [r.id, r.comprobante]));
       const carnet = (guardada.carnet ?? []).map((r) => ({ ...r, comprobante: comprobantes.get(r.id) ?? null }));
-      setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, ...guardada, carnet } : m));
+      setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, carnet } : m));
       return;
     }
     setHayCambiosLocales(true);

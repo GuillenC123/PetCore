@@ -147,17 +147,28 @@ function validarDatosSalud(datos) {
 // una URI del teléfono no es recuperable desde PostgreSQL ni otro dispositivo.
 router.put('/:id/salud', async (req, res) => {
   try {
-    const error = validarDatosSalud(req.body);
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({ error: 'Se esperaba un objeto de salud.' });
+    }
+    const { base = {}, ...datosSalud } = req.body;
+    const error = validarDatosSalud(datosSalud) || validarDatosSalud(base);
     if (error) return res.status(400).json({ error });
-    const actual = await pool.query('SELECT datos_salud FROM Mascota WHERE id = $1 AND usuario_id = $2', [req.params.id, req.usuario.id]);
-    if (!actual.rowCount) return res.status(404).json({ error: 'Mascota no encontrada.' });
-    const datosActuales = actual.rows[0].datos_salud || {};
-    const datosSalud = { ...datosActuales, ...req.body };
     if (Array.isArray(datosSalud.carnet)) datosSalud.carnet = datosSalud.carnet.map(({ comprobante, ...registro }) => registro);
     const resultado = await pool.query(
-      `UPDATE Mascota SET datos_salud = $3::jsonb WHERE id = $1 AND usuario_id = $2 RETURNING ${columnas}`,
-      [req.params.id, req.usuario.id, JSON.stringify(datosSalud)]
+      `UPDATE Mascota SET datos_salud = COALESCE(datos_salud, '{}'::jsonb) || $3::jsonb
+       WHERE id = $1 AND usuario_id = $2
+         AND NOT EXISTS (
+           SELECT 1 FROM jsonb_each($4::jsonb) AS base
+           WHERE COALESCE(Mascota.datos_salud -> base.key, '[]'::jsonb) IS DISTINCT FROM base.value
+         )
+       RETURNING ${columnas}`,
+      [req.params.id, req.usuario.id, JSON.stringify(datosSalud), JSON.stringify(base)]
     );
+    if (!resultado.rowCount) {
+      const existe = await pool.query('SELECT 1 FROM Mascota WHERE id = $1 AND usuario_id = $2', [req.params.id, req.usuario.id]);
+      if (!existe.rowCount) return res.status(404).json({ error: 'Mascota no encontrada.' });
+      return res.status(409).json({ error: 'Los datos cambiaron desde que los abriste. Pulsa Actualizar y vuelve a guardar.' });
+    }
     return res.json(resultado.rows[0]);
   } catch (err) {
     console.error('Error guardando datos de salud:', err);

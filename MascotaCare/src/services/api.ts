@@ -280,9 +280,8 @@ export async function apiRegistrarPeso(token: string, id: Identificador, registr
 
 export type DatosSaludRemotos = Partial<Pick<Mascota, 'carnet' | 'observaciones' | 'tratamientos_salud'>>;
 
-/** Persiste colecciones clínicas estructuradas; los archivos locales no viajan a la API. */
-export async function apiActualizarSalud(token: string, id: Identificador, datos: DatosSaludRemotos): Promise<Mascota> {
-  const cuerpo = {
+function coleccionesClinicas(datos: DatosSaludRemotos) {
+  return {
     ...(datos.carnet === undefined ? {} : { carnet: datos.carnet.map(({ comprobante: _comprobante, ...r }) => ({ ...r,
       fecha_aplicacion: r.fecha_aplicacion && fechaClinicaIso(r.fecha_aplicacion),
       proxima_fecha: r.proxima_fecha && fechaClinicaIso(r.proxima_fecha),
@@ -290,8 +289,13 @@ export async function apiActualizarSalud(token: string, id: Identificador, datos
     ...(datos.observaciones === undefined ? {} : { observaciones: datos.observaciones }),
     ...(datos.tratamientos_salud === undefined ? {} : { tratamientos: datos.tratamientos_salud.map((t) => ({ ...t, inicio: fechaClinicaIso(t.inicio) })) }),
   };
+}
+
+/** Envía el estado leído de cada colección para detectar escrituras simultáneas. */
+export async function apiActualizarSalud(token: string, id: Identificador, datos: DatosSaludRemotos, base?: DatosSaludRemotos): Promise<Mascota> {
   const respuesta = await request<MascotaRespuesta>(`/mascotas/${encodeURIComponent(id)}/salud`, {
-    method: 'PUT', headers: autorizar(token), body: JSON.stringify(cuerpo),
+    method: 'PUT', headers: autorizar(token),
+    body: JSON.stringify({ ...coleccionesClinicas(datos), ...(base && { base: coleccionesClinicas(base) }) }),
   });
   return adaptar(() => mascotaApi(respuesta));
 }
