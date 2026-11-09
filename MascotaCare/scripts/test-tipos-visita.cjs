@@ -65,6 +65,22 @@ function buscar(nodo, predicate) {
       assert.equal(respuesta.cita.tipo_visita, value);
       assert.equal(respuesta.mascota.estado, 'saludable');
     }
+    const vacuna = { id: 1, tipo: 'vacuna', nombre: 'Refuerzo', fecha_aplicacion: null,
+      proxima_fecha: '09/11/2026', comprobante: 'file:///comprobante.jpg' };
+    const tratamiento = { id: 1, mascota_id: 1, medicamento: 'Prueba', indicaciones: 'Una toma',
+      inicio: '08/11/2026', duracion_dias: 1, horarios: ['09:00'], tomas: [] };
+    global.fetch = async (_url, opciones) => {
+      const { carnet, tratamientos, base } = JSON.parse(opciones.body);
+      assert.equal(carnet[0].proxima_fecha, '2026-11-09');
+      assert.equal(carnet[0].comprobante, undefined);
+      assert.equal(tratamientos[0].inicio, '2026-11-08');
+      assert.deepEqual(base, { carnet: [], tratamientos: [] });
+      return new Response(JSON.stringify({ ...mascota, datos_salud: { carnet, tratamientos } }));
+    };
+    const guardada = await api.apiActualizarSalud('token', 1, { carnet: [vacuna], tratamientos_salud: [tratamiento] },
+      { carnet: [], tratamientos_salud: [] });
+    assert.equal(guardada.carnet[0].proxima_fecha, '09/11/2026');
+    assert.equal(guardada.tratamientos_salud[0].inicio, '08/11/2026');
     assert.equal(prepararDatosCache({ mascotas: [mascota], citas: [citaBase], recordatorios: [] }).citas[0].tipo_visita, undefined);
     assert.equal(etiquetaTipoVisita(undefined), 'Visita veterinaria');
     assert.throws(() => prepararDatosCache({ mascotas: [mascota], citas: [{ ...citaBase, tipo_visita: 'inventado' }], recordatorios: [] }));

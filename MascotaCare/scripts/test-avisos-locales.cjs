@@ -18,6 +18,17 @@ const deferred=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolv
  assert.equal(u.propietarioAvisos(1,true),'demo:1');
  const tomorrow=new Date(now);tomorrow.setDate(tomorrow.getDate()+1);const day=`${tomorrow.getFullYear()}-${String(tomorrow.getMonth()+1).padStart(2,'0')}-${String(tomorrow.getDate()).padStart(2,'0')}`;
  const dateOnly=u.crearAvisosLocales('api:1',[],[],[],[{id:1,titulo:'Día',vence_en:day,completado:false}],now);assert.equal(new Date(dateOnly[0].fecha).getHours(),9);
+ const pospuesto = [{ ...reminders[0], vence_en: later }];
+ const avisosPospuestos = u.crearAvisosLocales('api:1', pets, citas, [], pospuesto, now);
+ assert.deepEqual(avisosPospuestos.map((aviso) => aviso.data.clave), ['recordatorio-6']);
+ assert.equal(u.crearAvisosLocales('api:1', pets, citas, [], [{ ...pospuesto[0], completado: true }], now).length, 0);
+ const proxima_fecha = day.split('-').reverse().join('/');
+ const carnet = [{ id: 2, tipo: 'vacuna', nombre: 'Refuerzo', proxima_fecha }];
+ const avisoCarnet = u.crearAvisosLocales('api:1', [{ ...pets[0], carnet }], [], [], [], now)[0];
+ assert.equal(new Date(avisoCarnet.fecha).getHours(), 9);
+ assert.equal(u.leerDestinoAviso(avisoCarnet.data, 'api:1'), 'carnet-9223372036854775807-2');
+ assert.equal(u.crearAvisosLocales('api:1', [{ ...pets[0], carnet: [...carnet,
+   { id: 3, tipo: 'vacuna', anterior_id: 2, fecha_aplicacion: proxima_fecha, proxima_fecha: null }] }], [], [], [], now).length, 0);
  const many=Array.from({length:70},(_,i)=>({id:i,titulo:'Cuidado',vence_en:new Date(now+100000+i*1000).toISOString(),completado:false}));assert.equal(u.crearAvisosLocales('api:1',[],[],[],many,now).length,50);
  const scheduled=new Map(),calls=[];scheduled.set('ajeno',{identifier:'ajeno',content:{data:{}}});
  let failure=false,gate=null;

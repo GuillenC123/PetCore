@@ -124,6 +124,16 @@ test('validación de las rutas HTTP', async (t) => {
     assert.match(consultas[0].sql, /COALESCE.*datos_salud.*\|\| \$3::jsonb/);
     assert.deepEqual(JSON.parse(consultas[0].parametros[2]), { observaciones: [observacion] });
   });
+  await t.test('repite un recordatorio del fin de mes en hora de Lima', async () => {
+    consultas.length = 0;
+    resultados = [
+      { rowCount: 1, rows: [{ id: '1', repeticion: 'mensual', dia_repeticion: 31, vence_en: '2097-02-01T03:00:00Z' }] },
+      { rowCount: 1, rows: [{ id: '1' }] },
+    ];
+    const respuesta = await enviar('PUT', '/recordatorios/1', { completado: true, zona_horaria: 'America/Lima' });
+    assert.equal(respuesta.status, 200);
+    assert.equal(consultas.find((consulta) => consulta.sql.includes('UPDATE Recordatorio')).parametros[3], '2097-03-01T03:00:00.000Z');
+  });
   await t.test('conserva IDs BIGINT sin perder precisión', async () => {
     consultas.length = 0;
     assert.equal((await enviar('GET', '/citas?mascota_id=9223372036854775807')).status, 200);

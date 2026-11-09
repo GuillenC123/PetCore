@@ -143,6 +143,7 @@ function Formulario({ mascotaId, edicion, pendientes, cerrar }: { mascotaId: Ide
     if (bloqueo.current || seleccionando) return;
     bloqueo.current = true; setGuardando(true); setError('');
     try {
+      if (pendienteId !== undefined && !pendiente) throw new Error('El pendiente seleccionado cambió. Vuelve a elegirlo.');
       await guardarCarnet(mascotaId, { tipo, nombre, fecha_aplicacion: aplicado ? fecha.trim() : null,
         proxima_fecha: proxima.trim() || null, comprobante: foto,
         anterior_id: datos?.anterior_id ?? edicion.anterior?.id ?? (pendiente?.fecha_aplicacion ? pendiente.id : undefined),

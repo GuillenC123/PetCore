@@ -354,7 +354,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) throw new Error(error);
     const mascota = mascotas.find((m) => m.id === mascotaId);
     if (!mascota) throw new Error('Mascota no encontrada.');
-    if (id !== undefined && !mascota.carnet?.some((r) => r.id === id)) throw new Error('Registro no encontrado.');
+    const coincidencias = mascota.carnet?.filter((r) => r.id === id) ?? [];
+    if (id !== undefined && coincidencias.length !== 1) throw new Error('El registro falta o tiene un identificador duplicado.');
     if (datos.cita_id !== undefined) {
       const visita = citas.find((cita) => cita.id === datos.cita_id && cita.mascota_id === mascotaId);
       const tipo = datos.tipo === 'vacuna' ? 'vacunacion' : 'desparasitacion';
@@ -421,7 +422,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     else { setHayCambiosLocales(true); cambiosLocales.current.mascotas.add(String(id)); }
     setMascotas((prev) => prev.map((m) => {
       if (m.id !== id) return m;
-      if (guardada) return { ...m, ...guardada };
+      if (guardada) return { ...m, ...cambios, peso: guardada.peso, registros_peso: guardada.registros_peso };
       const nueva = { ...m, ...cambios };
       return datos.peso !== null && datos.peso !== actual.peso
         ? aplicarRegistroPeso(nueva, crearRegistroPeso(datos.peso, fechaPesoHoy())) : nueva;

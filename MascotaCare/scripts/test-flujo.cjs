@@ -258,7 +258,7 @@ async function contextoYMutaciones() {
   assert.deepEqual({ gets, puts }, solicitudesAntes);
   assert.equal((await storage.leerCache(destino)).cache.datos.recordatorios[0].completado, false);
 
-  // Mutaciones locales durante actualización se conservan solo en memoria.
+  // Las confirmaciones sobreviven a un GET iniciado antes del guardado.
   const liberarLocales = diferido();
   redPendiente = async (url) => { await liberarLocales.promise; return consulta(datos('Nombre remoto'))(url); };
   const refresco = contexto().cargarDatos();
@@ -271,7 +271,7 @@ async function contextoYMutaciones() {
   await contexto().actualizarPerfil({ nombre: 'Perfil local', correo: 'local@example.com' });
   liberarLocales.resolve();
   await refresco;
-  assert.equal(contexto().hayCambiosLocales, true);
+  assert.equal(contexto().hayCambiosLocales, false);
   assert.equal(contexto().mascotas.find((m) => m.id === 1).peso, 8);
   assert.equal(contexto().mascotas.some((m) => m.id === nueva.id), true);
   assert.equal(contexto().citas.find((c) => c.id === 2).estado, 'completado');
@@ -287,14 +287,14 @@ async function contextoYMutaciones() {
   assert.equal(copia.token, undefined);
   assert.equal(copia.usuario, undefined);
 
-  // Incluso ante respuesta vacía, las ediciones locales conservan sus padres.
+  // Un GET posterior sí sustituye los datos confirmados en esta sesión.
   redPendiente = null;
   remoto = vacio();
   await contexto().cargarDatos();
   assert.deepEqual((await storage.leerCache(destino)).cache.datos, vacio());
-  assert.equal(contexto().mascotas.length, 2);
-  assert.equal(contexto().citas.length, 2);
-  assert.equal(contexto().recordatorios.length, 2);
+  assert.deepEqual(contexto().mascotas, []);
+  assert.deepEqual(contexto().citas, []);
+  assert.deepEqual(contexto().recordatorios, []);
   contexto().logout();
   assert.equal(contexto().hayCambiosLocales, false);
   assert.deepEqual(contexto().mascotas, []);

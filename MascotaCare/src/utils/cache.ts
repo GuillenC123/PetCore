@@ -59,7 +59,7 @@ function pesoCache(valor: unknown): number {
 function datosClinicos(dato: Record<string, unknown>, mascota: Mascota) {
   if (dato.peso !== undefined) mascota.peso = dato.peso === null ? null : pesoCache(dato.peso);
   if (dato.nacimiento !== undefined) mascota.nacimiento = dato.nacimiento === null ? null : fechaLocal(dato.nacimiento);
-  if (dato.sexo !== undefined) mascota.sexo = enumeracion(dato.sexo, ['macho', 'hembra', 'desconocido']);
+  if (dato.sexo !== undefined) mascota.sexo = enumeracion(dato.sexo, ['macho', 'hembra', 'desconocido'] as const);
   if (dato.alergias !== undefined) mascota.alergias = texto(dato.alergias, true);
   if (dato.condiciones !== undefined) mascota.condiciones = texto(dato.condiciones, true);
   if (dato.registros_peso !== undefined) {
@@ -106,7 +106,7 @@ function mascotaCache(valor: unknown): Mascota {
     especie: texto(dato.especie), edad: texto(dato.edad), imagen: textoNullable(dato.imagen),
     estado: enumeracion(dato.estado, ['saludable', 'malestar', 'vacuna_pendiente', 'en_tratamiento']),
   };
-  if (dato.estado_salud != null) mascota.estado_salud = enumeracion(dato.estado_salud, ['saludable', 'malestar', 'sin_registrar']);
+  if (dato.estado_salud != null) mascota.estado_salud = enumeracion(dato.estado_salud, ['saludable', 'malestar', 'sin_registrar'] as const);
   datosClinicos(dato, mascota);
   return mascota;
 }
