@@ -12,7 +12,7 @@ import { layoutStyles } from '@/components/AdaptiveLayout';
 // Registro. Muestra las credenciales de demostración como ayuda.
 // ============================================================================
 
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -91,6 +91,9 @@ export default function LoginScreen() {
 
           {/* Título del formulario. */}
           <Text style={styles.title}>Iniciar Sesión</Text>
+          <AnimatedPressable accessibilityRole="button" disabled={cargando} onPress={() => router.push('/servidor' as never)}>
+            <Text style={{ color: AppColors.accent, textAlign: 'center', padding: 12, fontWeight: '700' }}>Configurar servidor</Text>
+          </AnimatedPressable>
 
           {/* Campos de acceso. */}
           <View style={styles.form}>

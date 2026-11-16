@@ -37,6 +37,10 @@ export default function ConfiguracionScreen() {
           <PermissionsPanel />
         </View>
       </AdaptiveColumns>
+      <AnimatedPressable accessibilityRole="button" onPress={() => router.push('/servidor' as never)} style={styles.header}>
+        <Ionicons name="server-outline" size={23} color={colors.accent} />
+        <Text style={{ color: colors.accent, fontWeight: '700', paddingVertical: 14 }}>Configurar servidor</Text>
+      </AnimatedPressable>
     </ScrollView>
   </PetScreen>;
 }

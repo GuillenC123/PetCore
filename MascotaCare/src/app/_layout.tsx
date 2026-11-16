@@ -23,6 +23,7 @@ import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AvisosProvider } from '@/context/AvisosContext';
 import DataLoadState from '@/components/DataLoadState';
 import { MotionProvider, useReducedMotion } from '@/context/MotionContext';
+import { ServerProvider } from '@/context/ServerContext';
 
 /**
  * Navegador que decide cuál grupo mostrar según el estado de autenticación.
@@ -61,6 +62,7 @@ function RootNavigator() {
       </Stack.Protected>
 
       {/* Modal de recordatorios (accesible con o sin sesión). */}
+      <Stack.Screen name="servidor" />
       <Stack.Screen
         name="recordatorios"
         options={{ presentation: 'modal', animation: reducedMotion ? 'none' : 'slide_from_bottom' }}
@@ -84,10 +86,10 @@ function ThemedRoot() {
 
   return (
     <ThemeProvider value={{ ...(scheme === 'dark' ? DarkTheme : DefaultTheme), colors: { ...(scheme === 'dark' ? DarkTheme : DefaultTheme).colors, background: colors.background, card: colors.surface, text: colors.text, border: colors.border, primary: colors.accent } }}>
-      <AuthProvider>
+      <ServerProvider><AuthProvider>
         <LocalNotificationsProvider><RootNavigator /></LocalNotificationsProvider>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      </AuthProvider>
+      </AuthProvider></ServerProvider>
     </ThemeProvider>
   );
 }

@@ -6,7 +6,38 @@ import { esTipoVisita } from '@/utils/tipos-visita';
 import type { ApiError, AuthResponse, CatalogoRazas, Cita, DatosApp, EstadoCita, EstadoMascota, Identificador, Mascota, ObservacionSalud, Recordatorio, RegistroCarnet, Tratamiento, Usuario } from '@/types';
 
 const HOST = Platform.select({ android: '10.0.2.2', default: 'localhost' });
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL?.trim() || `http://${HOST}:4000/api`).replace(/\/+$/, '');
+export const API_URL_PREDETERMINADA = (process.env.EXPO_PUBLIC_API_URL?.trim() || `http://${HOST}:4000/api`).replace(/\/+$/, '');
+export let API_URL = API_URL_PREDETERMINADA;
+
+export function normalizarServidor(valor: string): string {
+  let url: URL;
+  try { url = new URL(valor.trim()); }
+  catch { throw new Error('Introduce una dirección completa, por ejemplo http://192.168.1.20:4000/api.'); }
+  if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password || url.search || url.hash) {
+    throw new Error('Usa una dirección HTTP o HTTPS sin contraseña, parámetros ni fragmentos.');
+  }
+  const ruta = url.pathname.replace(/\/+$/, '');
+  return url.origin + (ruta || '/api');
+}
+
+export function configurarServidorApi(valor: string) {
+  API_URL = normalizarServidor(valor);
+}
+
+export async function comprobarServidor(valor: string): Promise<void> {
+  const url = normalizarServidor(valor);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const respuesta = await fetch(`${url}/estado`, { signal: controller.signal });
+    const datos = await respuesta.json();
+    if (!respuesta.ok || datos.estado !== 'ok' || datos.nombre !== 'MascotaCare API') {
+      throw new Error('Respuesta inesperada.');
+    }
+  } catch {
+    throw new Error('No se pudo conectar con PetCore. Revisa la dirección, el backend y la conexión Wi-Fi.');
+  } finally { clearTimeout(timeout); }
+}
 
 export type TipoErrorApi = 'red' | 'http' | 'respuesta' | 'cancelada' | 'tiempo';
 

@@ -6,7 +6,7 @@
       "android": { "buildType": "apk" },
       "env": {
         "APP_VARIANT": "preview-local",
-        "EXPO_PUBLIC_API_URL": "http://192.168.1.54:4000/api"
+        "EXPO_PUBLIC_API_URL": "http://192.168.68.100:4000/api"
       }
     }
   }

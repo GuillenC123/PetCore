@@ -5,6 +5,11 @@ import { fechaIsoCache, objetoCache, prepararDatosCache } from '@/utils/cache';
 import { normalizarIdentificador } from '@/utils/identificadores';
 
 export const VERSION_CACHE = 1;
+let servidorCache = '';
+
+export function configurarServidorCache(servidor: string) {
+  servidorCache = `:servidor:${encodeURIComponent(servidor)}`;
+}
 
 export class ErrorStorage extends Error {
   constructor(message: string, public readonly tipo: 'destino' | 'datos' | 'lectura' | 'escritura' | 'eliminacion') {
@@ -24,7 +29,7 @@ function prepararDestino(destino: DestinoCache): { clave: string; usuarioId: str
     const origen = destino.origen;
     if (origen !== 'api' && origen !== 'demo') throw new Error('Origen inválido.');
     const usuarioId = String(normalizarIdentificador(destino.usuarioId));
-    return { clave: `petcore:cache:v${VERSION_CACHE}:${origen}:usuario:${usuarioId}`, usuarioId, origen };
+    return { clave: `petcore:cache:v${VERSION_CACHE}:${origen}:usuario:${usuarioId}${origen === 'api' ? servidorCache : ''}`, usuarioId, origen };
   } catch {
     throw new ErrorStorage('Selecciona un usuario y origen válidos para la caché.', 'destino');
   }
