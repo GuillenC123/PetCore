@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const ts = require('typescript');
 const { crearReact, crearCargador, crearAlmacenamiento } = require('./helpers/react-cargador.cjs');
 
 async function main() {
@@ -47,6 +49,34 @@ async function main() {
     await assert.rejects(api.comprobarServidor('http://otro:4000'), /No se pudo conectar/);
   } finally { global.fetch = fetchAnterior; }
   hooks.unmount();
+  // La pantalla debe ocupar su contenedor para que el formulario desplazable tenga altura.
+  const pantallaHooks = crearReact();
+  const modulo = { exports: {} };
+  const codigo = ts.transpileModule(fs.readFileSync('src/app/servidor.tsx', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  let usuario = null;
+  const colores = { background: '#0b1220', text: '#ffffff' };
+  new Function('require', 'module', 'exports', codigo)((nombre) => {
+    if (nombre === 'react') return pantallaHooks.react;
+    if (nombre === 'react-native') return { StyleSheet: { create: value => value }, Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View' };
+    if (nombre === '@/context/AuthContext') return { useAuth: () => ({ usuario, logout() {} }) };
+    if (nombre === '@/context/AppearanceContext') return { useAppColors: () => colores };
+    if (nombre === '@/context/ServerContext') return { useServer: () => ({ direccion: api.API_URL, guardar: async () => {} }) };
+    if (nombre === '@/services/api') return api;
+    if (nombre === '@/components/AdaptiveLayout') return { layoutStyles: { form: {} } };
+    if (nombre === '@/components/PetScreen' || nombre === '@/components/FormInput') return { __esModule: true, default: nombre };
+    if (nombre === 'expo-router') return { router: {} };
+    return require(nombre);
+  }, modulo, modulo.exports);
+  for (const sesion of [null, { id: 1 }]) {
+    usuario = sesion;
+    const vista = pantallaHooks.render(() => modulo.exports.default());
+    assert.equal(vista.props.style.flex, 1);
+    assert.equal(vista.props.style.backgroundColor, colores.background);
+    assert.equal(vista.props.children.type, 'ScrollView');
+  }
+  pantallaHooks.unmount();
   console.log('OK: dirección normalizada, recuperación, guardado atómico, prueba sin credenciales y caché por servidor.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

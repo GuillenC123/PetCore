@@ -36,7 +36,7 @@ export default function ServidorScreen() {
       setError(causa instanceof Error ? causa.message : 'No se pudo guardar la dirección.');
     } finally { bloqueo.current = false; setOcupado(false); }
   };
-  return <PetScreen edges={['top', 'bottom', 'left', 'right']}>
+  return <PetScreen style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom', 'left', 'right']}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[layoutStyles.form, styles.content]}>
       <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 24, fontWeight: '800' }}>Conexión con el servidor</Text>
       <Text style={{ color: colors.textSecondary }}>Introduce la dirección del backend de PetCore. Para conectarte a tu computadora, usa su IP de la red Wi-Fi y el puerto 4000.</Text>
