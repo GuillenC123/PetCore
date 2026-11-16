@@ -36,10 +36,6 @@ export default function ServidorScreen() {
       setError(causa instanceof Error ? causa.message : 'No se pudo guardar la dirección.');
     } finally { bloqueo.current = false; setOcupado(false); }
   };
-  const boton = (label: string, accion: () => void, disabled = false) => <Pressable accessibilityRole="button"
-    disabled={disabled} onPress={accion} style={[styles.button, { backgroundColor: colors.primaryDark }, disabled && { opacity: 0.5 }]}>
-    <Text style={{ color: colors.onPrimary, fontWeight: '700', textAlign: 'center' }}>{label}</Text>
-  </Pressable>;
   return <PetScreen edges={['top', 'bottom', 'left', 'right']}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[layoutStyles.form, styles.content]}>
       <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 24, fontWeight: '800' }}>Conexión con el servidor</Text>
@@ -47,20 +43,28 @@ export default function ServidorScreen() {
       {errorLectura && <Text accessibilityRole="alert" style={{ color: colors.danger }}>No se pudo recuperar la dirección guardada. Revisa y guarda tu servidor.</Text>}
       {usuario ? <View style={styles.content}>
         <Text style={{ color: colors.text }}>Cierra la sesión antes de cambiar de servidor. Después podrás ingresar con la cuenta del servidor que elijas.</Text>
-        {boton('Cerrar sesión para configurar', logout)}
+        <Boton label="Cerrar sesión para configurar" accion={logout} />
       </View> : <>
         <FormInput label="Dirección del servidor" value={valor} editable={!ocupado} autoCapitalize="none" autoCorrect={false}
           keyboardType="url" placeholder="http://192.168.1.20:4000/api" onChangeText={(nuevo) => { setValor(nuevo); setMensaje(''); setError(''); }} />
         <Text style={{ color: colors.textSecondary }}>La dirección debe incluir http:// o https:// y terminar en /api. Si escribes solo el host y puerto, añadiremos /api.</Text>
-        {boton(ocupado ? 'Espera…' : 'Probar conexión', () => { void ejecutar(false); }, ocupado)}
-        {boton('Guardar dirección', () => { void ejecutar(true); }, ocupado)}
+        <Boton label={ocupado ? 'Espera…' : 'Probar conexión'} accion={() => { void ejecutar(false); }} disabled={ocupado} />
+        <Boton label="Guardar dirección" accion={() => { void ejecutar(true); }} disabled={ocupado} />
       </>}
       {!!mensaje && <Text accessibilityRole="alert" style={{ color: colors.success }}>{mensaje}</Text>}
       {!!error && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text>}
       <Text style={{ color: colors.textSecondary }}>Servidor guardado{`\n${direccion}`}</Text>
-      {boton('Volver', () => { if (router.canGoBack()) router.back(); else router.replace('/login'); }, ocupado)}
+      <Boton label="Volver" accion={() => { if (router.canGoBack()) router.back(); else router.replace('/login'); }} disabled={ocupado} />
     </ScrollView>
   </PetScreen>;
+}
+
+function Boton({ label, accion, disabled = false }: { label: string; accion: () => void; disabled?: boolean }) {
+  const colors = useAppColors();
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={accion}
+    style={[styles.button, { backgroundColor: colors.primaryDark }, disabled && { opacity: 0.5 }]}>
+    <Text style={{ color: colors.onPrimary, fontWeight: '700', textAlign: 'center' }}>{label}</Text>
+  </Pressable>;
 }
 
 const styles = StyleSheet.create({ content: { padding: 20, gap: 18 }, button: { minHeight: 48, padding: 15, borderRadius: 14 } });
