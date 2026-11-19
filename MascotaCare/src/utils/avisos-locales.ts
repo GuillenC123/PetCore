@@ -8,7 +8,8 @@ export interface AvisoLocal {
   fecha: number;
   title: string;
   body: string;
-  data: { petcore: true; version: 1; owner: string; clave: string; firma: string };
+  delivery?: 'bestEffort' | 'alarmClock';
+  data: { petcore: true; version: 1; owner: string; clave: string; firma: string; fecha?: number };
 }
 export function identificadorAviso(owner: string, clave: string) { return `petcore:v1:${owner}:${encodeURIComponent(clave)}`; }
 export function propietarioAvisos(id: string | number, demo: boolean) { return `${demo ? 'demo' : 'api'}:${id}`; }
@@ -49,7 +50,7 @@ export function identificadoresAvisosActivos(owner: string, citas: Cita[], trata
 }
 
 /** Solo cuidados futuros; los repetidos avanzan al completarlos, igual que la agenda. */
-export function crearAvisosLocales(owner: string, mascotas: Mascota[], citas: Cita[], tratamientos: Tratamiento[], recordatorios: Recordatorio[], ahora = Date.now(), nombreUsuario = ''): AvisoLocal[] {
+export function crearAvisosLocales(owner: string, mascotas: Mascota[], citas: Cita[], tratamientos: Tratamiento[], recordatorios: Recordatorio[], ahora = Date.now(), nombreUsuario = '', alarmasExactas = false): AvisoLocal[] {
   const tipos = { cita: 'Visita veterinaria', medicamento: 'Medicamento', recordatorio: 'Recordatorio', carnet: 'Aplicación del carnet' };
   const saludo = nombreUsuario.trim() ? `Hola ${nombreUsuario.trim().split(/\s+/)[0]}` : 'Hola';
   return eventosConAviso(citas, tratamientos, recordatorios, mascotas).flatMap((evento): AvisoLocal[] => {
@@ -73,9 +74,10 @@ export function crearAvisosLocales(owner: string, mascotas: Mascota[], citas: Ci
         body = `${saludo}, ${mascota?.nombre ?? 'tu mascota'} tiene una cita pendiente ${cuando}.`;
       }
       const clave = momento.sufijo ? claveMomento(evento, momento.sufijo) : evento.clave;
-      const firma = JSON.stringify([momento.fecha, title, body]);
-      return { identifier: identificadorAviso(owner, clave), fecha: momento.fecha, title, body,
-        data: { petcore: true, version: 1, owner, clave: evento.clave, firma } };
+      const delivery = evento.tipo === 'medicamento' && alarmasExactas ? 'alarmClock' : 'bestEffort';
+      const firma = JSON.stringify([momento.fecha, title, body, delivery]);
+      return { identifier: identificadorAviso(owner, clave), fecha: momento.fecha, title, body, delivery,
+        data: { petcore: true, version: 1, owner, clave: evento.clave, firma, fecha: momento.fecha } };
     });
   }).filter((aviso) => Number.isFinite(aviso.fecha) && aviso.fecha > ahora)
     .sort((a, b) => a.fecha - b.fecha).filter((aviso, i, todos) => todos.findIndex((otro) => otro.identifier === aviso.identifier) === i).slice(0, MAX_AVISOS);

@@ -9,6 +9,16 @@ export interface AdaptadorAvisos {
 }
 export const esAvisoPropio = (aviso: AvisoProgramado) => aviso.content.data?.petcore === true && aviso.identifier.startsWith('petcore:');
 
+function fechaProgramada(aviso: AvisoProgramado): number {
+  const datos = aviso.content.data;
+  if (typeof datos?.fecha === 'number') return datos.fecha;
+  try {
+    // Los APK anteriores guardaban la fecha como primer campo de la firma.
+    const firma = JSON.parse(String(datos?.firma));
+    return Array.isArray(firma) && typeof firma[0] === 'number' ? firma[0] : NaN;
+  } catch { return NaN; }
+}
+
 /** Cola única: una respuesta antigua nunca restaura avisos tras logout o un cambio de cuenta. */
 export function crearSincronizadorAvisos(adapter: AdaptadorAvisos) {
   let revision = 0;
@@ -27,7 +37,12 @@ export function crearSincronizadorAvisos(adapter: AdaptadorAvisos) {
         const deseado = deseados.get(aviso.identifier);
         const mismaCuenta = aviso.content.data?.owner === owner && owner !== null;
         const pruebaVigente = conservarPruebas && typeof aviso.content.data?.pruebaHasta === 'number' && aviso.content.data.pruebaHasta > Date.now();
-        if (mismaCuenta && (avisos === null || pruebaVigente || (deseado !== undefined && deseado.data.firma === aviso.content.data?.firma))) conservar.add(aviso.identifier);
+        const fecha = fechaProgramada(aviso);
+        // Android puede tener un aviso vencido pendiente de entrega. Se conserva hasta
+        // 24 horas si el cuidado sigue activo, sin volver a programarlo ni duplicarlo.
+        const entregaPendiente = deseado === undefined && activosEntregados?.has(aviso.identifier) &&
+          fecha <= Date.now() && fecha > Date.now() - 24 * 60 * 60 * 1000;
+        if (mismaCuenta && (avisos === null || pruebaVigente || entregaPendiente || (deseado !== undefined && deseado.data.firma === aviso.content.data?.firma))) conservar.add(aviso.identifier);
         else await adapter.cancelar(aviso.identifier);
       }
       for (const aviso of avisos ?? []) {

@@ -5,6 +5,19 @@ export type TipoPermiso = 'camara' | 'notificaciones';
 export type EstadoPermiso = 'permitido' | 'pendiente' | 'denegado' | 'bloqueado' | 'no_disponible';
 export const CANAL_CUIDADOS = 'petcore-cuidados';
 
+export async function consultarAlarmasExactas(): Promise<boolean | null> {
+  if (Platform.OS !== 'android') return null;
+  const n = await import('@/services/notificaciones-locales-api');
+  return (await n.getExactAlarmPermissionsAsync()).granted;
+}
+
+export async function solicitarAlarmasExactas(): Promise<boolean | null> {
+  if (Platform.OS !== 'android') return null;
+  const n = await import('@/services/notificaciones-locales-api');
+  await n.requestExactAlarmPermissionsAsync();
+  return (await n.getExactAlarmPermissionsAsync()).granted;
+}
+
 function errorNotificaciones(fase: 'canal' | 'solicitud', causa: unknown): Error {
   const codigo = causa && typeof causa === 'object' && 'code' in causa ? String(causa.code) : 'SIN_CODIGO';
   console.warn(`[PetCore][permisos] Falló ${fase}: ${codigo}`, causa instanceof Error ? causa.message : 'Error nativo sin detalle');

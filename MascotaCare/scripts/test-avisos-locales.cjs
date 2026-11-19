@@ -12,6 +12,10 @@ const deferred=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolv
  const meds=[{id:5,mascota_id:pets[0].id,medicamento:'Dosis',indicaciones:'',tomas:[{fecha_hora:later,estado:'pendiente'},{fecha_hora:future,estado:'administrada'}]}];
  const reminders=[{id:6,mascota_id:pets[0].id,titulo:'Cita duplicada',cita_id:1,vence_en:future,completado:false},{id:7,titulo:'Agua',vence_en:later,completado:false},{id:8,titulo:'Terminado',vence_en:future,completado:true},{id:9,titulo:'Sin fecha',vence_en:null,completado:false}];
  const expected=u.crearAvisosLocales('api:1',pets,citas,meds,reminders,now);
+ const exactos=u.crearAvisosLocales('api:1',pets,citas,meds,reminders,now,'Ana',true);
+ assert.equal(exactos.find(a=>a.data.clave.startsWith('toma-')).delivery,'alarmClock');
+ assert.ok(exactos.filter(a=>!a.data.clave.startsWith('toma-')).every(a=>a.delivery==='bestEffort'));
+ assert.notEqual(expected.find(a=>a.data.clave.startsWith('toma-')).data.firma,exactos.find(a=>a.data.clave.startsWith('toma-')).data.firma);
  assert.ok(expected.length >= 3 && expected.length <= 4);assert.match(expected[0].title,/Milo/);assert.equal(u.leerDestinoAviso(expected[0].data,'api:1'),'cita-1');
  assert.equal(u.leerDestinoAviso(expected[1].data,'api:1'),expected[1].data.clave);
  assert.equal(u.leerDestinoAviso(expected[0].data,'api:2'),null);assert.equal(u.leerDestinoAviso({...expected[0].data,clave:'../../perfil'},'api:1'),null);
@@ -71,10 +75,23 @@ const deferred=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolv
  const held=deferred();gate=held;const pending=sync('api:1',expected);await flush();const logout=sync(null,[]);held.resolve();
  // resolver la promesa retenida de la programación anterior
  await Promise.all([pending,logout]);assert.equal(scheduled.size,1);
+ // Un aviso retrasado por Android no se cancela justo cuando llega su horario.
+ const atrasado={...expected[0],fecha:Date.now()-60000};
+ atrasado.data={...atrasado.data,fecha:atrasado.fecha,firma:JSON.stringify([atrasado.fecha,atrasado.title,atrasado.body])};
+ scheduled.set(atrasado.identifier,{identifier:atrasado.identifier,content:{data:atrasado.data}});
+ await sync('api:1',[],new Set([atrasado.identifier]));assert.equal(scheduled.has(atrasado.identifier),true);
+ await sync('api:1',[],new Set());assert.equal(scheduled.has(atrasado.identifier),false,'Completar o cancelar retira el aviso retrasado');
+ const antiguoRetrasado={...atrasado.data};delete antiguoRetrasado.fecha;
+ scheduled.set(atrasado.identifier,{identifier:atrasado.identifier,content:{data:antiguoRetrasado}});
+ await sync('api:1',[],new Set([atrasado.identifier]));assert.equal(scheduled.has(atrasado.identifier),true,'Compatibilidad con las firmas anteriores');
+ await sync(null,[]);assert.equal(scheduled.has(atrasado.identifier),false);
+ const expirado=Date.now()-25*60*60*1000;
+ scheduled.set(atrasado.identifier,{identifier:atrasado.identifier,content:{data:{...atrasado.data,fecha:expirado}}});
+ await sync('api:1',[],new Set([atrasado.identifier]));assert.equal(scheduled.has(atrasado.identifier),false,'Acota la conservación de avisos antiguos');
  // El proveedor real conecta preferencias, datos, permisos y apertura segura.
  const h=crearReact(),storage=crearAlmacenamiento(),syncs=[],routes=[];
  let auth={usuario:{id:1,nombre:'Ana García'},modoDemo:false,mascotas:pets,citas,tratamientos:meds,recordatorios:reminders,estadoDatos:{datosDisponibles:true}};
- let listener=null,requests=0,falloPermiso=false;
+ let listener=null,requests=0,falloPermiso=false,exactasConcedidas=false,solicitudesExactas=0,faltaProgramacion=false;
  const notifications={setNotificationHandler:()=>{},addNotificationResponseReceivedListener:fn=>{listener=fn;return {remove(){}}},getLastNotificationResponseAsync:async()=>null,clearLastNotificationResponseAsync:async()=>{}};
  const mod=load('src/context/LocalNotificationsContext.tsx',n=>{
   if(n==='react')return h.react;
@@ -83,8 +100,10 @@ const deferred=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolv
   if(n==='@/services/notificaciones-locales-api')return notifications;
   if(n==='@react-native-async-storage/async-storage')return {__esModule:true,default:storage};
   if(n==='./AuthContext')return {useAuth:()=>auth};
-  if(n==='@/services/permisos')return {consultarPermiso:async()=> {if(falloPermiso)throw Error('fallo temporal');return 'permitido'},solicitarPermiso:async()=>{requests++;return 'permitido'}};
-  if(n==='@/services/avisos-dispositivo')return {sincronizarAvisosDispositivo:async(owner,list)=>{syncs.push([owner,list]);return list?.length??0}};
+  if(n==='@/services/permisos')return {consultarPermiso:async()=> {if(falloPermiso)throw Error('fallo temporal');return 'permitido'},solicitarPermiso:async()=>{requests++;return 'permitido'},
+   consultarAlarmasExactas:async()=>exactasConcedidas,solicitarAlarmasExactas:async()=>{solicitudesExactas++;exactasConcedidas=true;return true}};
+  if(n==='@/services/avisos-dispositivo')return {sincronizarAvisosDispositivo:async(owner,list)=>{syncs.push([owner,list]);return list?.length??0},
+   consultarAvisosProgramados:async()=>faltaProgramacion?[]:(syncs.at(-1)?.[1]??[]).map(a=>({identifier:a.identifier,titulo:a.title,fecha:a.fecha}))};
   if(n==='@/utils/avisos-locales')return u;
   if(n==='@/utils/agenda')return pure('src/utils/agenda.ts');
   return require(n);
@@ -93,6 +112,12 @@ const deferred=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolv
  render();await flush();assert.equal(render().habilitado,false);assert.equal(requests,0);
  await render().cambiar(true);render();await flush();assert.equal(render().habilitado,true);assert.equal(requests,1);assert.equal(storage.valores.get('petcore.avisos:api:1'),'true');assert.equal(syncs.at(-1)[1].length,expected.length);
  assert.match(syncs.at(-1)[1][0].body,/Hola Ana, Milo tiene una cita pendiente/);
+ assert.equal(render().cantidad,expected.length);assert.equal(render().programados.length,expected.length);assert.equal(solicitudesExactas,0);
+ await render().permitirAlarmas();render();await flush();
+ assert.equal(solicitudesExactas,1);assert.equal(render().alarmasExactas,true);
+ assert.equal(syncs.at(-1)[1].find(a=>a.data.clave.startsWith('toma-')).delivery,'alarmClock');
+ faltaProgramacion=true;await render().actualizar();render();await flush();assert.match(render().error,/actualizar los avisos/);
+ faltaProgramacion=false;await render().actualizar();render();await flush();assert.equal(render().error,'');
  auth={...auth,usuario:{...auth.usuario,nombre:'Rosa Pérez'}};render();
  assert.match(syncs.at(-1)[1][0].body,/Hola Rosa, Milo/);
  falloPermiso=true;await render().actualizar();assert.match(render().error,/consultar el permiso/);assert.equal(render().habilitado,true);
@@ -105,7 +130,7 @@ const deferred=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolv
  // Adaptador Expo real: trigger de fecha, canal, entrega y limpieza selectiva.
  const nativeScheduled=[],dismissed=[],nativeRequests=[];
  const nativeNotifications={SchedulableTriggerInputTypes:{DATE:'date'},getAllScheduledNotificationsAsync:async()=>nativeScheduled,
-  cancelScheduledNotificationAsync:async()=>{},scheduleNotificationAsync:async request=>{nativeRequests.push(request)},
+  cancelScheduledNotificationAsync:async id=>{const i=nativeScheduled.findIndex(a=>a.identifier===id);if(i>=0)nativeScheduled.splice(i,1)},scheduleNotificationAsync:async request=>{nativeRequests.push(request);nativeScheduled.push(request)},
   getPresentedNotificationsAsync:async()=>[
    {request:{identifier:expected[0].identifier,content:{data:expected[0].data}}},
    {request:{identifier:'petcore:otra',content:{data:{petcore:true,owner:'api:2'}}}},
@@ -115,5 +140,10 @@ const deferred=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolv
  await adapter.sincronizarAvisosDispositivo('api:1',expected,new Set(expected.map(x=>x.identifier)));
  assert.equal(nativeRequests.length,expected.length);assert.equal(nativeRequests[0].trigger.type,'date');assert.equal(nativeRequests[0].trigger.delivery,'bestEffort');assert.equal(nativeRequests[0].trigger.date.getTime(),expected[0].fecha);assert.equal(nativeRequests[0].trigger.channelId,'cuidados');
  assert.deepEqual(dismissed,['petcore:otra']);
+ assert.equal((await adapter.consultarAvisosProgramados('api:1')).length,expected.length);
+ assert.deepEqual(await adapter.consultarAvisosProgramados('api:2'),[]);
+ const tomaExacta=exactos.find(a=>a.data.clave.startsWith('toma-'));
+ await adapter.sincronizarAvisosDispositivo('api:1',[tomaExacta],new Set([tomaExacta.identifier]));
+ assert.equal(nativeRequests.at(-1).trigger.delivery,'alarmClock');
  console.log('OK: agenda futura, duplicados, fechas locales, límite, edición, cancelación, logout concurrente, aislamiento, reintento, permisos, preferencias y apertura del cuidado.');
 })().catch(e=>{console.error(e);process.exitCode=1});

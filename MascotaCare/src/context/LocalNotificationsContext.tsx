@@ -4,18 +4,23 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState, Platform } from 'react-native';
 import type { NotificationResponse } from 'expo-notifications';
 import { useAuth } from './AuthContext';
-import { consultarPermiso, solicitarPermiso, type EstadoPermiso } from '@/services/permisos';
-import { sincronizarAvisosDispositivo } from '@/services/avisos-dispositivo';
+import { consultarPermiso, solicitarPermiso, consultarAlarmasExactas, solicitarAlarmasExactas, type EstadoPermiso } from '@/services/permisos';
+import { sincronizarAvisosDispositivo, consultarAvisosProgramados, type AvisoConfirmado } from '@/services/avisos-dispositivo';
 import { crearAvisosLocales, identificadoresAvisosActivos, leerDestinoAviso, propietarioAvisos } from '@/utils/avisos-locales';
 
 const Context = createContext({ habilitado: false, listo: false, ocupado: false, cantidad: 0,
-  permiso: 'pendiente' as EstadoPermiso, error: '', cambiar: async (_valor: boolean) => {}, actualizar: async () => {}, prueba: async () => {} });
+  permiso: 'pendiente' as EstadoPermiso, error: '', alarmasExactas: null as boolean | null,
+  programados: [] as AvisoConfirmado[], permitirAlarmas: async () => {},
+  cambiar: async (_valor: boolean) => {}, actualizar: async () => {}, prueba: async () => {} });
 
 export function LocalNotificationsProvider({ children }: { children: ReactNode }) {
   const { usuario, modoDemo, mascotas, citas, tratamientos, recordatorios, estadoDatos } = useAuth();
   const owner = usuario ? propietarioAvisos(usuario.id, modoDemo) : null;
   const [preferencia, setPreferencia] = useState<{ owner: string; habilitado: boolean } | null>(null);
   const [permiso, setPermiso] = useState<EstadoPermiso>('pendiente');
+  const [alarmasExactas, setAlarmasExactas] = useState<boolean | null>(null);
+  const [errorAlarmas, setErrorAlarmas] = useState('');
+  const [programados, setProgramados] = useState<AvisoConfirmado[]>([]);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const [syncError, setSyncError] = useState('');
@@ -34,8 +39,13 @@ export function LocalNotificationsProvider({ children }: { children: ReactNode }
   const actualizar = useCallback(async () => {
     const sesion = owner;
     try {
-      const estado = await consultarPermiso('notificaciones');
-      if (actual.current === sesion) { setPermiso(estado); setPermissionError(''); setRevision((prev) => prev + 1); }
+      const [notificaciones, alarmas] = await Promise.allSettled([consultarPermiso('notificaciones'), consultarAlarmasExactas()]);
+      if (actual.current !== sesion) return;
+      if (notificaciones.status === 'fulfilled') { setPermiso(notificaciones.value); setPermissionError(''); }
+      else setPermissionError('No se pudo consultar el permiso de notificaciones. Inténtalo nuevamente.');
+      if (alarmas.status === 'fulfilled') { setAlarmasExactas(alarmas.value); setErrorAlarmas(''); }
+      else setErrorAlarmas('No se pudo consultar el acceso a alarmas precisas. Pulsa Reintentar.');
+      setRevision((prev) => prev + 1);
     } catch { if (actual.current === sesion) setPermissionError('No se pudo consultar el permiso de notificaciones. Inténtalo nuevamente.'); }
   }, [owner]);
 
@@ -63,16 +73,25 @@ export function LocalNotificationsProvider({ children }: { children: ReactNode }
     let vigente = true;
     // null conserva avisos de esta cuenta mientras se recupera la información.
     const avisos = owner && (!listo || (habilitado && permiso === 'permitido' && !estadoDatos.datosDisponibles)) ? null
-      : owner && habilitado && permiso === 'permitido' ? crearAvisosLocales(owner, mascotas, citas, tratamientos, recordatorios, Date.now(), usuario?.nombre) : [];
+      : owner && habilitado && permiso === 'permitido' ? crearAvisosLocales(owner, mascotas, citas, tratamientos, recordatorios, Date.now(), usuario?.nombre, alarmasExactas === true) : [];
     sincronizarAvisosDispositivo(owner, avisos, new Set(owner && habilitado && permiso === 'permitido'
-      ? identificadoresAvisosActivos(owner, citas, tratamientos, recordatorios, mascotas) : []), habilitado && permiso === 'permitido').then((total) => {
-      if (vigente) { setCantidad(total); setSyncError(''); }
+      ? identificadoresAvisosActivos(owner, citas, tratamientos, recordatorios, mascotas) : []), habilitado && permiso === 'permitido').then(async () => {
+      if (!vigente) return;
+      const confirmados = owner ? await consultarAvisosProgramados(owner) : [];
+      if (!vigente) return;
+      const idsConfirmados = new Set(confirmados.map((aviso) => aviso.identifier));
+      if (avisos?.some((aviso) => aviso.fecha > Date.now() && !idsConfirmados.has(aviso.identifier))) {
+        throw new Error('El dispositivo no confirmó todos los avisos.');
+      }
+      setProgramados(confirmados);
+      setCantidad(confirmados.length);
+      setSyncError('');
     }).catch(() => {
       console.warn('[PetCore][avisos] Falló la sincronización de avisos locales.');
       if (vigente) setSyncError('No se pudieron actualizar los avisos del teléfono. Tus cuidados siguen guardados. Pulsa Reintentar.');
     });
     return () => { vigente = false; };
-  }, [owner, listo, habilitado, permiso, mascotas, citas, tratamientos, recordatorios, estadoDatos.datosDisponibles, revision, usuario?.nombre]);
+  }, [owner, listo, habilitado, permiso, mascotas, citas, tratamientos, recordatorios, estadoDatos.datosDisponibles, revision, usuario?.nombre, alarmasExactas]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -119,6 +138,20 @@ export function LocalNotificationsProvider({ children }: { children: ReactNode }
     } catch (causa) { if (actual.current === sesion) setError(causa instanceof Error && causa.name === 'PermisoNotificacionesError' ? causa.message : 'No se pudo guardar la configuración de avisos. Vuelve a intentarlo.'); }
     finally { bloqueo.current = false; setOcupado(false); }
   };
+  const permitirAlarmas = async () => {
+    if (!owner || bloqueo.current || Platform.OS !== 'android') return;
+    bloqueo.current = true; setOcupado(true); setErrorAlarmas('');
+    const sesion = owner;
+    try {
+      const concedido = await solicitarAlarmasExactas();
+      if (actual.current !== sesion) return;
+      setAlarmasExactas(concedido);
+      if (!concedido) setErrorAlarmas('Las tomas siguen con horario aproximado. Permite Alarmas y recordatorios para usar avisos precisos.');
+      setRevision((prev) => prev + 1);
+    } catch {
+      if (actual.current === sesion) setErrorAlarmas('No se pudo abrir el permiso de alarmas precisas. Comprueba que instalaste el APK actualizado.');
+    } finally { bloqueo.current = false; setOcupado(false); }
+  };
   const prueba = async () => {
     if (!owner || !habilitado || permiso !== 'permitido' || Platform.OS === 'web' || bloqueo.current) return;
     bloqueo.current = true; setOcupado(true); setError('');
@@ -136,7 +169,8 @@ export function LocalNotificationsProvider({ children }: { children: ReactNode }
     } catch { if (actual.current === sesion) setError('No se pudo programar el aviso de prueba. Revisa el permiso y vuelve a intentar.'); }
     finally { bloqueo.current = false; setOcupado(false); }
   };
-  const value = { habilitado, listo, ocupado, cantidad, permiso, error: error || permissionError || recepcionError || syncError, cambiar, actualizar, prueba };
+  const value = { habilitado, listo, ocupado, cantidad, permiso, alarmasExactas, programados, permitirAlarmas,
+    error: error || permissionError || recepcionError || syncError || errorAlarmas, cambiar, actualizar, prueba };
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

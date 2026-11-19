@@ -4,7 +4,7 @@
  * Usamos entradas concretas del paquete para no cargar funciones remotas.
  * Mantener la prueba de dependencias al actualizar expo-notifications.
  */
-export { getPermissionsAsync, requestPermissionsAsync } from 'expo-notifications/build/NotificationPermissions';
+export { getPermissionsAsync, requestPermissionsAsync, getExactAlarmPermissionsAsync, requestExactAlarmPermissionsAsync } from 'expo-notifications/build/NotificationPermissions';
 export { AndroidImportance } from 'expo-notifications/build/NotificationChannelManager.types';
 export { setNotificationChannelAsync } from 'expo-notifications/build/setNotificationChannelAsync';
 export { getAllScheduledNotificationsAsync } from 'expo-notifications/build/getAllScheduledNotificationsAsync';

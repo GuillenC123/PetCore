@@ -412,9 +412,14 @@ correcta; un cuidado completado o eliminado muestra un estado informativo.
 
 Se programan los próximos 50 avisos y se renueva la lista al cambiar los datos,
 al regresar a primer plano y cada minuto mientras la app está activa. Los
-recordatorios repetidos avanzan al completarlos, como en la agenda. La entrega
-es de tipo bestEffort: el ahorro de batería y los ajustes del sistema pueden
-retrasarla. No requiere permiso especial de alarmas exactas ni Firebase/APNs.
+recordatorios repetidos avanzan al completarlos, como en la agenda. En Android,
+las tomas usan `alarmClock` cuando el usuario permite Alarmas y recordatorios.
+Este permiso se solicita desde Configuración y requiere el APK actualizado.
+Los demás avisos y las tomas sin ese permiso usan `bestEffort`, cuya entrega
+puede retrasarse por ahorro de batería. Configuración muestra los próximos
+avisos confirmados mediante la programación real del dispositivo. Un aviso
+que Android mantiene pendiente de entregar se conserva hasta 24 horas después
+de su horario si el cuidado sigue activo. Completarlo o cancelarlo lo retira.
 No hay notificaciones push ni programación web. Los avisos ya programados los
 entrega el sistema aunque la app no esté abierta; la reposición de los siguientes
 requiere volver a abrir la app.
