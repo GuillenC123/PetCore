@@ -60,7 +60,7 @@ const secciones: {
   {
     titulo: 'Notificaciones y recordatorios',
     icono: 'notifications-outline',
-    descripcion: 'Toca la campana o entra en Agenda → Recordatorios. Puedes crear y editar recordatorios, elegir mascota, fecha y hora, y repetirlos cada día, semana o mes. Al completar uno repetido se programa la siguiente fecha futura. Puedes posponer un aviso una hora o un día, o cambiar su fecha desde Editar. Posponer el aviso de una visita no cambia la fecha de la cita. En Perfil → Configuración puedes activar los avisos locales del dispositivo, revisar los permisos de cámara y notificaciones y elegir la apariencia clara, oscura o automática.',
+    descripcion: 'Las citas generan avisos personalizados 24 horas antes, el mismo día a las 09:00 (o al comenzar si la cita es más temprano) y 30 minutos antes. Los horarios pasados se omiten y los coincidentes se unifican. Toca la campana o entra en Agenda → Recordatorios para crear y editar recordatorios, elegir mascota, fecha y hora y repetirlos cada día, semana o mes. Al completar uno repetido se programa la siguiente fecha futura. Posponer el recordatorio de una visita reemplaza sus avisos por el horario elegido y conserva la fecha de la cita. En Perfil → Configuración puedes activar los avisos, revisar los permisos y elegir la apariencia.',
   },
   {
     titulo: 'Guardado y reintento',

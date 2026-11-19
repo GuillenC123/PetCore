@@ -394,10 +394,14 @@ requieren Android/iOS sin intentar cargar notificaciones nativas.
 Perfil / Configuración / Avisos de cuidados permite activar o desactivar los avisos para la cuenta
 y el dispositivo, consultar el número programado y enviar una prueba de 5 segundos.
 La preferencia se conserva con AsyncStorage, separada para API y demo.
-Se programa la hora de las citas, las dosis pendientes y los recordatorios con
-fecha; los recordatorios sin hora avisan a las 09:00 locales. No se generan avisos
-de cuidados ya vencidos, completados o cancelados. Un aviso original de cita no
-se duplica con su recordatorio vinculado.
+Las citas programan hasta tres avisos con el nombre del usuario y el de la mascota.
+Se envían 24 horas antes, el mismo día a las 09:00 (o a la hora de la cita si es
+más temprano) y 30 minutos antes. Se omiten los horarios pasados y se unifican
+los coincidentes. Posponer el recordatorio vinculado reemplaza estos avisos por
+el horario elegido. Las dosis pendientes y los demás recordatorios conservan
+su horario y los cuidados sin hora avisan a las 09:00 locales. Se retiran los
+avisos de cuidados completados o cancelados. Se utiliza el permiso de
+notificaciones del dispositivo.
 
 Un sincronizador compara los avisos reales del sistema con la agenda, actualiza
 las fechas y cancela los obsoletos al editar, completar, eliminar o cerrar sesión.

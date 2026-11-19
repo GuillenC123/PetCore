@@ -12,7 +12,7 @@ const deferred=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolv
  const meds=[{id:5,mascota_id:pets[0].id,medicamento:'Dosis',indicaciones:'',tomas:[{fecha_hora:later,estado:'pendiente'},{fecha_hora:future,estado:'administrada'}]}];
  const reminders=[{id:6,mascota_id:pets[0].id,titulo:'Cita duplicada',cita_id:1,vence_en:future,completado:false},{id:7,titulo:'Agua',vence_en:later,completado:false},{id:8,titulo:'Terminado',vence_en:future,completado:true},{id:9,titulo:'Sin fecha',vence_en:null,completado:false}];
  const expected=u.crearAvisosLocales('api:1',pets,citas,meds,reminders,now);
- assert.equal(expected.length,3);assert.match(expected[0].title,/Milo/);assert.equal(u.leerDestinoAviso(expected[0].data,'api:1'),'cita-1');
+ assert.ok(expected.length >= 3 && expected.length <= 4);assert.match(expected[0].title,/Milo/);assert.equal(u.leerDestinoAviso(expected[0].data,'api:1'),'cita-1');
  assert.equal(u.leerDestinoAviso(expected[1].data,'api:1'),expected[1].data.clave);
  assert.equal(u.leerDestinoAviso(expected[0].data,'api:2'),null);assert.equal(u.leerDestinoAviso({...expected[0].data,clave:'../../perfil'},'api:1'),null);
  assert.equal(u.propietarioAvisos(1,true),'demo:1');
@@ -30,24 +30,50 @@ const deferred=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolv
  assert.equal(u.crearAvisosLocales('api:1', [{ ...pets[0], carnet: [...carnet,
    { id: 3, tipo: 'vacuna', anterior_id: 2, fecha_aplicacion: proxima_fecha, proxima_fecha: null }] }], [], [], [], now).length, 0);
  const many=Array.from({length:70},(_,i)=>({id:i,titulo:'Cuidado',vence_en:new Date(now+100000+i*1000).toISOString(),completado:false}));assert.equal(u.crearAvisosLocales('api:1',[],[],[],many,now).length,50);
+ const fechaCita=new Date(2030,0,15,15).getTime(),antes=new Date(2030,0,13,12).getTime();
+ const visita={id:25,mascota_id:pets[0].id,titulo:'Revisión anual',tipo_visita:'control_preventivo',fecha_hora:new Date(fechaCita).toISOString(),estado:'programado'};
+ const generar=(cita=visita,ahora=antes)=>u.crearAvisosLocales('api:1',pets,[cita],[],[],ahora,'Ana García');
+ const anticipados=generar();
+ assert.deepEqual(anticipados.map(a=>a.fecha),[fechaCita-86400000,new Date(2030,0,15,9).getTime(),fechaCita-1800000]);
+ assert.equal(new Set(anticipados.map(a=>a.identifier)).size,3);
+ assert.ok(anticipados.every(a=>/Hola Ana, Milo tiene una cita pendiente/.test(a.body)));
+ assert.match(anticipados[0].body,/24 horas/);assert.match(anticipados[1].body,/hoy/);assert.match(anticipados[2].body,/30 minutos/);
+ assert.ok(anticipados.every(a=>u.leerDestinoAviso(a.data,'api:1')==='cita-25'));
+ const horaTemprana=new Date(2030,0,15,8).getTime();
+ assert.deepEqual(generar({...visita,fecha_hora:new Date(horaTemprana).toISOString()}).map(a=>a.fecha),[horaTemprana-86400000,horaTemprana-1800000,horaTemprana]);
+ assert.equal(generar({...visita,fecha_hora:new Date(2030,0,15,9,30).toISOString()}).length,2,'Unifica 09:00 y media hora antes');
+ assert.equal(generar(visita,fechaCita-86400000).length,2,'Omite el aviso de 24 horas si su horario ya llegó');
+ assert.equal(generar(visita,fechaCita-600000).length,0,'No programa horarios pasados');
+ assert.equal(generar({...visita,estado:'cancelado'}).length,0);
+ assert.equal(generar({...visita,estado:'completado'}).length,0);
+ assert.ok(generar({...visita,fecha_hora:new Date(fechaCita+86400000).toISOString()}).every((a,i)=>a.fecha===anticipados[i].fecha+86400000));
+ const entregadosActivos=new Set(u.identificadoresAvisosActivos('api:1',[visita],[],[],pets));
+ assert.ok(anticipados.every(a=>entregadosActivos.has(a.identifier)),'Conserva avisos entregados mientras la cita siga pendiente');
+ assert.equal(u.identificadoresAvisosActivos('api:1',[{...visita,estado:'cancelado'}],[],[],pets).length,0);
+ const multiples=Array.from({length:25},(_,i)=>({...visita,id:i+100,fecha_hora:new Date(fechaCita+i*86400000).toISOString()}));
+ const limitados=u.crearAvisosLocales('api:1',pets,multiples,[],[],antes,'Ana');
+ assert.equal(limitados.length,50);assert.ok(limitados.every((a,i)=>!i||a.fecha>=limitados[i-1].fecha));
  const scheduled=new Map(),calls=[];scheduled.set('ajeno',{identifier:'ajeno',content:{data:{}}});
+ const antiguo=u.identificadorAviso('api:1','cita-1');
+ scheduled.set(antiguo,{identifier:antiguo,content:{data:{petcore:true,owner:'api:1',clave:'cita-1'}}});
  let failure=false,gate=null;
  const sync=crearSincronizadorAvisos({listar:async()=>[...scheduled.values()],cancelar:async id=>{calls.push(['cancel',id]);scheduled.delete(id)},programar:async a=>{if(gate){const g=gate;gate=null;await g.promise}if(failure)throw Error('fallo');calls.push(['add',a.identifier]);scheduled.set(a.identifier,{identifier:a.identifier,content:{data:a.data}})},limpiarEntregados:async()=>{}});
- await sync('api:1',expected);assert.equal(scheduled.size,4);const count=calls.length;await sync('api:1',expected);assert.equal(calls.length,count);
+ await sync('api:1',expected);assert.equal(scheduled.size,expected.length+1);const count=calls.length;await sync('api:1',expected);assert.equal(calls.length,count);
+ assert.equal(scheduled.has(antiguo),false,'Retira el aviso único de la versión anterior');
  const edited=expected.map((a,i)=>i? a:{...a,fecha:now+10800000,data:{...a.data,firma:'editado'}});await sync('api:1',edited);assert.equal(calls.length,count+2);
  scheduled.set('petcore:prueba:api:1',{identifier:'petcore:prueba:api:1',content:{data:{petcore:true,owner:'api:1',pruebaHasta:Date.now()+15000}}});
- await sync('api:1',edited,undefined,true);assert.equal(scheduled.size,5);
- await sync('api:1',edited);assert.equal(scheduled.size,4);
- await sync('api:1',null);assert.equal(scheduled.size,4); // recuperación conserva la misma cuenta
+ await sync('api:1',edited,undefined,true);assert.equal(scheduled.size,expected.length+2);
+ await sync('api:1',edited);assert.equal(scheduled.size,expected.length+1);
+ await sync('api:1',null);assert.equal(scheduled.size,expected.length+1); // recuperación conserva la misma cuenta
  await sync('api:2',null);assert.equal(scheduled.size,1); // cambio de cuenta elimina avisos antiguos
- failure=true;await assert.rejects(sync('api:1',expected));failure=false;await sync('api:1',expected);assert.equal(scheduled.size,4);
+ failure=true;await assert.rejects(sync('api:1',expected));failure=false;await sync('api:1',expected);assert.equal(scheduled.size,expected.length+1);
  await sync(null,[]);assert.equal(scheduled.size,1);assert.ok(scheduled.has('ajeno'));
  const held=deferred();gate=held;const pending=sync('api:1',expected);await flush();const logout=sync(null,[]);held.resolve();
  // resolver la promesa retenida de la programación anterior
  await Promise.all([pending,logout]);assert.equal(scheduled.size,1);
  // El proveedor real conecta preferencias, datos, permisos y apertura segura.
  const h=crearReact(),storage=crearAlmacenamiento(),syncs=[],routes=[];
- let auth={usuario:{id:1},modoDemo:false,mascotas:pets,citas,tratamientos:meds,recordatorios:reminders,estadoDatos:{datosDisponibles:true}};
+ let auth={usuario:{id:1,nombre:'Ana García'},modoDemo:false,mascotas:pets,citas,tratamientos:meds,recordatorios:reminders,estadoDatos:{datosDisponibles:true}};
  let listener=null,requests=0,falloPermiso=false;
  const notifications={setNotificationHandler:()=>{},addNotificationResponseReceivedListener:fn=>{listener=fn;return {remove(){}}},getLastNotificationResponseAsync:async()=>null,clearLastNotificationResponseAsync:async()=>{}};
  const mod=load('src/context/LocalNotificationsContext.tsx',n=>{
@@ -65,7 +91,10 @@ const deferred=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolv
  },{setInterval:()=>1,clearInterval:()=>{}});
  const render=()=>h.render(()=>mod.LocalNotificationsProvider({children:null})).props.value;
  render();await flush();assert.equal(render().habilitado,false);assert.equal(requests,0);
- await render().cambiar(true);render();await flush();assert.equal(render().habilitado,true);assert.equal(requests,1);assert.equal(storage.valores.get('petcore.avisos:api:1'),'true');assert.equal(syncs.at(-1)[1].length,3);
+ await render().cambiar(true);render();await flush();assert.equal(render().habilitado,true);assert.equal(requests,1);assert.equal(storage.valores.get('petcore.avisos:api:1'),'true');assert.equal(syncs.at(-1)[1].length,expected.length);
+ assert.match(syncs.at(-1)[1][0].body,/Hola Ana, Milo tiene una cita pendiente/);
+ auth={...auth,usuario:{...auth.usuario,nombre:'Rosa Pérez'}};render();
+ assert.match(syncs.at(-1)[1][0].body,/Hola Rosa, Milo/);
  falloPermiso=true;await render().actualizar();assert.match(render().error,/consultar el permiso/);assert.equal(render().habilitado,true);
  falloPermiso=false;await render().actualizar();await flush();assert.equal(render().error,'');await flush();
  listener({notification:{request:{identifier:expected[0].identifier,content:{data:expected[0].data}}}});render();assert.equal(routes.at(-1).pathname,'/cuidado');assert.equal(routes.at(-1).params.clave,'cita-1');
@@ -84,7 +113,7 @@ const deferred=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolv
   ],dismissNotificationAsync:async id=>dismissed.push(id)};
  const adapter=load('src/services/avisos-dispositivo.ts',n=>n==='react-native'?{Platform:{OS:'android'}}:n==='./permisos'?{CANAL_CUIDADOS:'cuidados',prepararCanal:async()=>{}}:n==='./sincronizar-avisos'?{crearSincronizadorAvisos}:n==='@/services/notificaciones-locales-api'?nativeNotifications:require(n));
  await adapter.sincronizarAvisosDispositivo('api:1',expected,new Set(expected.map(x=>x.identifier)));
- assert.equal(nativeRequests.length,3);assert.equal(nativeRequests[0].trigger.type,'date');assert.equal(nativeRequests[0].trigger.delivery,'bestEffort');assert.equal(nativeRequests[0].trigger.date.getTime(),expected[0].fecha);assert.equal(nativeRequests[0].trigger.channelId,'cuidados');
+ assert.equal(nativeRequests.length,expected.length);assert.equal(nativeRequests[0].trigger.type,'date');assert.equal(nativeRequests[0].trigger.delivery,'bestEffort');assert.equal(nativeRequests[0].trigger.date.getTime(),expected[0].fecha);assert.equal(nativeRequests[0].trigger.channelId,'cuidados');
  assert.deepEqual(dismissed,['petcore:otra']);
  console.log('OK: agenda futura, duplicados, fechas locales, límite, edición, cancelación, logout concurrente, aislamiento, reintento, permisos, preferencias y apertura del cuidado.');
 })().catch(e=>{console.error(e);process.exitCode=1});

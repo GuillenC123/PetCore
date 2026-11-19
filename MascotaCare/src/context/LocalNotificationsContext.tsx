@@ -6,7 +6,7 @@ import type { NotificationResponse } from 'expo-notifications';
 import { useAuth } from './AuthContext';
 import { consultarPermiso, solicitarPermiso, type EstadoPermiso } from '@/services/permisos';
 import { sincronizarAvisosDispositivo } from '@/services/avisos-dispositivo';
-import { crearAvisosLocales, eventosConAviso, identificadorAviso, leerDestinoAviso, propietarioAvisos } from '@/utils/avisos-locales';
+import { crearAvisosLocales, identificadoresAvisosActivos, leerDestinoAviso, propietarioAvisos } from '@/utils/avisos-locales';
 
 const Context = createContext({ habilitado: false, listo: false, ocupado: false, cantidad: 0,
   permiso: 'pendiente' as EstadoPermiso, error: '', cambiar: async (_valor: boolean) => {}, actualizar: async () => {}, prueba: async () => {} });
@@ -63,16 +63,16 @@ export function LocalNotificationsProvider({ children }: { children: ReactNode }
     let vigente = true;
     // null conserva avisos de esta cuenta mientras se recupera la información.
     const avisos = owner && (!listo || (habilitado && permiso === 'permitido' && !estadoDatos.datosDisponibles)) ? null
-      : owner && habilitado && permiso === 'permitido' ? crearAvisosLocales(owner, mascotas, citas, tratamientos, recordatorios) : [];
+      : owner && habilitado && permiso === 'permitido' ? crearAvisosLocales(owner, mascotas, citas, tratamientos, recordatorios, Date.now(), usuario?.nombre) : [];
     sincronizarAvisosDispositivo(owner, avisos, new Set(owner && habilitado && permiso === 'permitido'
-      ? eventosConAviso(citas, tratamientos, recordatorios, mascotas).map((evento) => identificadorAviso(owner, evento.clave)) : []), habilitado && permiso === 'permitido').then((total) => {
+      ? identificadoresAvisosActivos(owner, citas, tratamientos, recordatorios, mascotas) : []), habilitado && permiso === 'permitido').then((total) => {
       if (vigente) { setCantidad(total); setSyncError(''); }
     }).catch(() => {
       console.warn('[PetCore][avisos] Falló la sincronización de avisos locales.');
       if (vigente) setSyncError('No se pudieron actualizar los avisos del teléfono. Tus cuidados siguen guardados. Pulsa Reintentar.');
     });
     return () => { vigente = false; };
-  }, [owner, listo, habilitado, permiso, mascotas, citas, tratamientos, recordatorios, estadoDatos.datosDisponibles, revision]);
+  }, [owner, listo, habilitado, permiso, mascotas, citas, tratamientos, recordatorios, estadoDatos.datosDisponibles, revision, usuario?.nombre]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
