@@ -4,7 +4,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: config.name ?? 'MascotaCare',
   slug: config.slug ?? 'MascotaCare',
-  android: { ...config.android, package: 'com.petcore.mascotacare', versionCode: 5,
+  android: { ...config.android, package: 'com.petcore.mascotacare', versionCode: 6,
     permissions: [...new Set([...(config.android?.permissions ?? []), 'android.permission.SCHEDULE_EXACT_ALARM'])] },
   plugins: [
     ...(config.plugins ?? []),
