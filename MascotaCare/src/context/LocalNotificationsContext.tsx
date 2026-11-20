@@ -146,7 +146,7 @@ export function LocalNotificationsProvider({ children }: { children: ReactNode }
       const concedido = await solicitarAlarmasExactas();
       if (actual.current !== sesion) return;
       setAlarmasExactas(concedido);
-      if (!concedido) setErrorAlarmas('Las tomas siguen con horario aproximado. Permite Alarmas y recordatorios para usar avisos precisos.');
+      if (!concedido) setErrorAlarmas('Los avisos siguen con horario aproximado. Permite Alarmas y recordatorios para usar avisos precisos.');
       setRevision((prev) => prev + 1);
     } catch {
       if (actual.current === sesion) setErrorAlarmas('No se pudo abrir el permiso de alarmas precisas. Comprueba que instalaste el APK actualizado.');

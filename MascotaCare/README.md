@@ -394,9 +394,10 @@ requieren Android/iOS sin intentar cargar notificaciones nativas.
 Perfil / Configuración / Avisos de cuidados permite activar o desactivar los avisos para la cuenta
 y el dispositivo, consultar el número programado y enviar una prueba de 5 segundos.
 La preferencia se conserva con AsyncStorage, separada para API y demo.
-Las citas programan hasta tres avisos con el nombre del usuario y el de la mascota.
+Las citas programan hasta cuatro avisos con el nombre del usuario y el de la mascota.
 Se envían 24 horas antes, el mismo día a las 09:00 (o a la hora de la cita si es
-más temprano) y 30 minutos antes. Se omiten los horarios pasados y se unifican
+más temprano), 30 minutos antes y a la hora de la cita, con el mensaje
+«Hola Ana, es hora de la cita de Milo». Se omiten los horarios pasados y se unifican
 los coincidentes. Posponer el recordatorio vinculado reemplaza estos avisos por
 el horario elegido. Las dosis pendientes y los demás recordatorios conservan
 su horario y los cuidados sin hora avisan a las 09:00 locales. Se retiran los
@@ -413,9 +414,9 @@ correcta; un cuidado completado o eliminado muestra un estado informativo.
 Se programan los próximos 50 avisos y se renueva la lista al cambiar los datos,
 al regresar a primer plano y cada minuto mientras la app está activa. Los
 recordatorios repetidos avanzan al completarlos, como en la agenda. En Android,
-las tomas usan `alarmClock` cuando el usuario permite Alarmas y recordatorios.
+las tomas y el aviso a la hora de la cita usan `alarmClock` cuando el usuario permite Alarmas y recordatorios.
 Este permiso se solicita desde Configuración y requiere el APK actualizado.
-Los demás avisos y las tomas sin ese permiso usan `bestEffort`, cuya entrega
+Los demás avisos y los horarios precisos sin ese permiso usan `bestEffort`, cuya entrega
 puede retrasarse por ahorro de batería. Configuración muestra los próximos
 avisos confirmados mediante la programación real del dispositivo. Un aviso
 que Android mantiene pendiente de entregar se conserva hasta 24 horas después

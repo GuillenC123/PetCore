@@ -21,6 +21,7 @@ function momentosCita(fechaHora: string) {
   const momentos = [
     { sufijo: '24h', fecha: cita - 24 * 60 * 60 * 1000, texto: 'dentro de 24 horas' },
     { sufijo: '30min', fecha: cita - 30 * 60 * 1000, texto: 'en 30 minutos' },
+    { sufijo: 'hora', fecha: cita, texto: 'ahora' },
     { sufijo: 'dia', fecha: Math.min(dia.getTime(), cita), texto: 'hoy' },
   ];
   return momentos.filter((momento, indice) => Number.isFinite(momento.fecha) &&
@@ -72,9 +73,13 @@ export function crearAvisosLocales(owner: string, mascotas: Mascota[], citas: Ci
         const dia = fechaCita.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' });
         const cuando = evento.tipo === 'cita' ? `${momento.texto}, el ${dia} a las ${hora}` : `el ${dia} a las ${hora}`;
         body = `${saludo}, ${mascota?.nombre ?? 'tu mascota'} tiene una cita pendiente ${cuando}.`;
+        if (evento.tipo === 'cita' && momento.sufijo === 'hora') {
+          body = `${saludo}, es hora de la cita de ${mascota?.nombre ?? 'tu mascota'} (${dia} a las ${hora}).`;
+        }
       }
       const clave = momento.sufijo ? claveMomento(evento, momento.sufijo) : evento.clave;
-      const delivery = evento.tipo === 'medicamento' && alarmasExactas ? 'alarmClock' : 'bestEffort';
+      const delivery = alarmasExactas && (evento.tipo === 'medicamento' || (evento.tipo === 'cita' && momento.sufijo === 'hora'))
+        ? 'alarmClock' : 'bestEffort';
       const firma = JSON.stringify([momento.fecha, title, body, delivery]);
       return { identifier: identificadorAviso(owner, clave), fecha: momento.fecha, title, body, delivery,
         data: { petcore: true, version: 1, owner, clave: evento.clave, firma, fecha: momento.fecha } };
