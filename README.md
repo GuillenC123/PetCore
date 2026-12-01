@@ -69,7 +69,7 @@ Después del acceso, el flujo es **recuperar copia local → mostrarla → consu
 
 En cuentas reales, el perfil, las fotos, las mascotas, las visitas, los recordatorios y los datos clínicos se guardan mediante la API en PostgreSQL. AsyncStorage conserva una copia por usuario y servidor para reutilizar datos después de autenticarse. La caché no recupera automáticamente la sesión ni reemplaza el servidor.
 
-Los PDF y archivos adjuntos del historial permanecen durante la sesión; no existe almacenamiento permanente para esos archivos. El modo demo mantiene datos separados y no acredita persistencia real. Los avisos son locales, no push: los ya programados se entregan mediante el sistema, y los cambios remotos se incorporan al sincronizar la app.
+Los PDF y las imágenes adjuntas al historial se guardan en PostgreSQL, asociados a la mascota y al evento. Se recuperan con una cuenta autenticada después de reiniciar la app o la API; se admite su eliminación con confirmación. El modo demo mantiene datos separados y solo conserva sus adjuntos durante la sesión. Los avisos son locales, no push: los cambios remotos se incorporan al sincronizar la app.
 
 ## Ejecución
 

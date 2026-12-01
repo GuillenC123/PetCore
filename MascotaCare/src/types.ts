@@ -170,7 +170,7 @@ export interface ApiError {
 }
 
 export type EstadoToma = 'pendiente' | 'administrada' | 'omitida';
-export interface AdjuntoSalud { uri: string; nombre: string; mime: string }
+export interface AdjuntoSalud { uri: string; nombre: string; mime: string; id?: Identificador; bytes?: number }
 export interface ObservacionSalud {
   id: number;
   tipo: 'observacion' | 'consulta';

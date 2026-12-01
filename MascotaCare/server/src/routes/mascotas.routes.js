@@ -15,6 +15,7 @@ const { Router } = require('express');
 const pool = require('../db');
 const validar = require('../middleware/validar');
 const esquemas = require('../validation/esquemas');
+const { seleccionAdjuntos } = require('../validation/adjuntos');
 
 const router = Router();
 const columnas = 'id, nombre, raza, especie, edad, estado, imagen, creado_en, peso, registros_peso, nacimiento, sexo, alergias, condiciones, datos_salud, estado_salud';
@@ -28,7 +29,7 @@ router.use('/:id', validar(esquemas.paramsId, { origen: 'params', obligatorios: 
 router.get('/', async (req, res) => {
   try {
     const resultado = await pool.query(
-      `SELECT id, nombre, raza, especie, edad, estado, imagen, creado_en, peso, registros_peso, nacimiento, sexo, alergias, condiciones, datos_salud, estado_salud
+      `SELECT ${columnas}, ${seleccionAdjuntos}
        FROM Mascota
        WHERE usuario_id = $1
        ORDER BY id`,
@@ -47,7 +48,7 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const resultado = await pool.query(
-      `SELECT id, nombre, raza, especie, edad, estado, imagen, creado_en, peso, registros_peso, nacimiento, sexo, alergias, condiciones, datos_salud, estado_salud
+      `SELECT ${columnas}, ${seleccionAdjuntos}
        FROM Mascota
        WHERE id = $1 AND usuario_id = $2`,
       [req.params.id, req.usuario.id]

@@ -67,15 +67,18 @@ desde el inicio de sesión y se conserva en el dispositivo.
 | `/auth/registro`, `/auth/login`, `/auth/perfil` | Crear cuenta, autenticar y editar el perfil. |
 | `/mascotas` | Consultar, crear, editar y eliminar mascotas. |
 | `/mascotas/:id/pesos`, `/mascotas/:id/salud` | Guardar peso y datos clínicos. |
+| `/mascotas/:id/adjuntos` | Subir un lote de archivos del historial con autenticación. |
+| `/mascotas/:id/adjuntos/:adjuntoId` | Recuperar o eliminar el archivo verificando su propietario. |
 | `/citas` | Consultar, crear, reprogramar y cancelar visitas. |
 | `/citas/:id/completar` | Registrar la realización y actualizar su recordatorio asociado. |
 | `/recordatorios` | Consultar, crear, editar, completar, posponer o eliminar cuando corresponda. |
 | `/razas?especie=Perro`, `/razas?especie=Gato` | Catálogo de razas con etiquetas españolas. |
 
-PostgreSQL contiene las tablas `Usuario`, `Mascota`, `CitaMedica` y
-`Recordatorio`. La mascota contiene campos clínicos e historial de peso; el
+PostgreSQL contiene las tablas `Usuario`, `Mascota`, `CitaMedica`,
+`Recordatorio` y `AdjuntoHistorial`. La mascota contiene campos clínicos e historial de peso; el
 carnet, las observaciones y los tratamientos se almacenan como datos
-estructurados JSONB. Los identificadores BIGINT se preservan sin convertirlos
+estructurados JSONB. Los adjuntos se conservan como BYTEA con clave de evento
+y borrado en cascada al eliminar la mascota. Los identificadores BIGINT se preservan sin convertirlos
 a números JavaScript que puedan perder precisión.
 
 Las rutas protegidas validan el JWT y filtran por propietario. El backend
@@ -100,10 +103,11 @@ al frontend. Los archivos de ejemplo contienen valores ilustrativos.
 | Caché de datos | AsyncStorage por usuario, origen y servidor; excluye sesión y archivos de imagen. |
 | Apariencia y dirección del servidor | AsyncStorage del dispositivo. |
 | Preferencia de avisos | AsyncStorage por cuenta; programación en el sistema operativo. |
-| PDF y archivos adjuntos del historial | Memoria de la sesión, sin almacenamiento permanente en servidor. |
+| PDF e imágenes adjuntas del historial | PostgreSQL con acceso autenticado, independientes de la sesión; temporales en demo. |
 | Sesión y JWT | Memoria; se requiere iniciar sesión de nuevo tras reiniciar la app. |
 
 La caché admite datos clínicos estructurados, pero no fotos ni comprobantes.
+Tampoco contiene los metadatos ni el contenido de los archivos del historial.
 No equivale a un modo de escritura sin conexión: una cuenta real necesita
 autenticarse y confirmar sus operaciones con el backend. El modo demo se
 identifica como tal y utiliza datos independientes.
@@ -160,8 +164,9 @@ en Google Play. El APK constituye el build generado para el proyecto.
 | --- | --- |
 | Prueba funcional de la app | Realizada según confirmación del equipo el 1 de diciembre de 2026. |
 | Video demostrativo | [Video de PetCore en YouTube](https://youtu.be/1vvpza_j6tY), proporcionado por el equipo. |
-| Pruebas automatizadas del frontend | 21 scripts `test-*.cjs` correctos en la revisión del 1 de diciembre de 2026. |
-| Pruebas automatizadas del backend | 105 pruebas correctas con `npm test` en esa revisión. |
+| Pruebas automatizadas del frontend | 22 scripts `test-*.cjs` correctos en la revisión del 1 de diciembre de 2026. |
+| Pruebas automatizadas del backend | 107 pruebas correctas con `npm test` en esa revisión. |
+| Integración real de adjuntos | `npm run test:adjuntos`: contenido recuperado tras reiniciar API y acceder de nuevo, aislamiento entre cuentas, validación y borrado con PostgreSQL real. |
 | Build | APK Android versión interna 6 generado. |
 
 Las pruebas automatizadas utilizan adaptadores y sustituyen PostgreSQL en la
@@ -169,6 +174,10 @@ suite HTTP. No certifican por sí solas el comportamiento físico del dispositiv
 Las pruebas funcionales y el video fueron confirmados por el equipo. Al repetir
 la demostración, registrar modelo, versión del sistema y versión del APK para
 identificar el entorno utilizado.
+
+La persistencia de adjuntos es una ampliación posterior al video proporcionado.
+Sus pruebas automatizadas y de PostgreSQL real están registradas aquí; el APK
+versión 6 y el video previo no incluyen esa ampliación de interfaz.
 
 Los [comandos de comprobación](../MascotaCare/README.md#comprobar-el-codigo)
 permiten repetir las suites, TypeScript y lint. Los resultados anteriores son
@@ -189,7 +198,9 @@ otorgada ni declara que todas las limitaciones del producto estén resueltas.
 
 ## Límites y cierre de entrega
 
-- Persistencia permanente de PDF y archivos del historial pendiente como mejora.
+- Adjuntos del historial: PDF, JPEG, PNG o WebP; hasta 3 archivos y 5 MiB por
+  selección, y 20 por mascota. Se requiere conexión para recuperarlos. La
+  migración `008-adjuntos-historial.sql` incorpora su tabla e índice.
 - La sesión no se restaura automáticamente.
 - Se programan hasta 50 avisos locales; los cambios del servidor requieren
   sincronizar la app. No hay notificaciones push ni programación en web.

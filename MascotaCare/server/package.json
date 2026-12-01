@@ -10,6 +10,7 @@
     "test": "node --test test/*.test.js",
     "test:salud": "node scripts/test-ficha-salud.js",
     "test:fotos": "node scripts/test-fotos.js",
+    "test:adjuntos": "node scripts/test-adjuntos.js",
     "db:migrate": "node scripts/migrar.js"
   },
   "dependencies": {

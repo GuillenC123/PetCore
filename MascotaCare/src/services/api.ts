@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 import { normalizarIdentificador } from '@/utils/identificadores';
 import { esTipoVisita } from '@/utils/tipos-visita';
-import type { ApiError, AuthResponse, CatalogoRazas, Cita, DatosApp, EstadoCita, EstadoMascota, Identificador, Mascota, ObservacionSalud, Recordatorio, RegistroCarnet, Tratamiento, Usuario } from '@/types';
+import type { AdjuntoSalud, ApiError, AuthResponse, CatalogoRazas, Cita, DatosApp, EstadoCita, EstadoMascota, Identificador, Mascota, ObservacionSalud, Recordatorio, RegistroCarnet, Tratamiento, Usuario } from '@/types';
 
 const HOST = Platform.select({ android: '10.0.2.2', default: 'localhost' });
 export const API_URL_PREDETERMINADA = (process.env.EXPO_PUBLIC_API_URL?.trim() || `http://${HOST}:4000/api`).replace(/\/+$/, '');
@@ -109,7 +109,14 @@ function adaptar<T>(transformar: () => T): T {
   }
 }
 
-type MascotaRespuesta = Mascota & { datos_salud?: { carnet?: RegistroCarnet[]; observaciones?: ObservacionSalud[]; tratamientos?: Tratamiento[] } };
+interface MetadataAdjunto { id: Identificador; clave: string; nombre: string; mime: string; bytes: number }
+type MascotaRespuesta = Mascota & { archivos_historial?: MetadataAdjunto[]; datos_salud?: { carnet?: RegistroCarnet[]; observaciones?: ObservacionSalud[]; tratamientos?: Tratamiento[] } };
+
+function adjuntoApi(dato: MetadataAdjunto): AdjuntoSalud {
+  if (typeof dato.nombre !== 'string' || !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(dato.mime) ||
+      !Number.isSafeInteger(dato.bytes) || dato.bytes < 1 || dato.bytes > 5 * 1024 * 1024) throw new Error('Adjunto inválido.');
+  return { id: normalizarIdentificador(dato.id), nombre: dato.nombre, mime: dato.mime, bytes: dato.bytes, uri: '' };
+}
 
 function fechaClinicaLocal(fecha: string): string {
   return fecha.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
@@ -132,9 +139,19 @@ function mascotaApi(dato: MascotaRespuesta): Mascota {
       (salud.tratamientos !== undefined && !Array.isArray(salud.tratamientos)))) {
     throw new Error('Datos de salud inválidos.');
   }
-  const { datos_salud, ...mascota } = dato;
+  const { datos_salud, archivos_historial, ...mascota } = dato;
+  let adjuntos: Record<string, AdjuntoSalud[]> | undefined;
+  if (archivos_historial !== undefined) {
+    if (!Array.isArray(archivos_historial)) throw new Error('Historial de archivos inválido.');
+    adjuntos = {};
+    for (const archivo of archivos_historial) {
+      if (!/^(cita|carnet|tratamiento|observacion)-(-?\d{1,19})$/.test(archivo.clave)) throw new Error('Evento de archivo inválido.');
+      (adjuntos[archivo.clave] ??= []).push(adjuntoApi(archivo));
+    }
+  }
   return {
     ...mascota, id: normalizarIdentificador(dato.id), estado_salud: dato.estado_salud ?? undefined,
+    ...(adjuntos !== undefined && { adjuntos_historial: adjuntos }),
     carnet: (salud?.carnet ?? dato.carnet)?.map((r) => ({ ...r,
       ...(r.cita_id != null && { cita_id: normalizarIdentificador(r.cita_id) }),
       fecha_aplicacion: r.fecha_aplicacion && fechaClinicaLocal(r.fecha_aplicacion),
@@ -394,6 +411,31 @@ export async function apiActualizarCita(token: string, id: Identificador,
     cita: citaApi(cita),
     recordatorio: recordatorio == null ? null : recordatorioApi(recordatorio),
   }));
+}
+
+export async function apiAdjuntarHistorial(token: string, mascotaId: Identificador, clave: string, archivos: AdjuntoSalud[]): Promise<AdjuntoSalud[]> {
+  const respuesta = await request<MetadataAdjunto[]>(`/mascotas/${encodeURIComponent(mascotaId)}/adjuntos`, {
+    method: 'POST', headers: autorizar(token), body: JSON.stringify({ clave, archivos: archivos.map((a) => ({
+      nombre: a.nombre, mime: a.mime, contenido: a.uri.split(',')[1],
+    })) }),
+  });
+  return adaptar(() => {
+    if (!Array.isArray(respuesta) || respuesta.length !== archivos.length) throw new Error('Adjuntos no confirmados.');
+    return respuesta.map(adjuntoApi);
+  });
+}
+
+export async function apiLeerAdjunto(token: string, mascotaId: Identificador, adjunto: AdjuntoSalud): Promise<string> {
+  const respuesta = await request<{ mime: string; contenido: string }>(`/mascotas/${encodeURIComponent(mascotaId)}/adjuntos/${encodeURIComponent(adjunto.id!)}`, { headers: autorizar(token) });
+  return adaptar(() => {
+    if (respuesta.mime !== adjunto.mime || typeof respuesta.contenido !== 'string' || respuesta.contenido.length > 4 * Math.ceil(5 * 1024 * 1024 / 3) ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(respuesta.contenido)) throw new Error('Contenido inválido.');
+    return `data:${respuesta.mime};base64,${respuesta.contenido}`;
+  });
+}
+
+export async function apiEliminarAdjunto(token: string, mascotaId: Identificador, adjuntoId: Identificador): Promise<void> {
+  await request<void>(`/mascotas/${encodeURIComponent(mascotaId)}/adjuntos/${encodeURIComponent(adjuntoId)}`, { method: 'DELETE', headers: autorizar(token) });
 }
 
 export type { Usuario, Mascota, Cita, Recordatorio };

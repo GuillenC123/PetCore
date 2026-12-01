@@ -18,6 +18,11 @@ El equipo confirmó que la app ya fue probada y que existe un
 | Errores y rendimiento | Compresión, límites, bloqueo de acciones y sincronización incremental | Error recuperable y ausencia de avisos duplicados |
 | Integración | Preferencias por cuenta, navegación y cancelación | Completar/editar un cuidado y mostrar su efecto |
 
+La ampliación posterior de adjuntos del historial incorpora persistencia en
+PostgreSQL, descarga autenticada y borrado. La [guía de adjuntos](../MascotaCare/README.md#adjuntos-persistentes-del-historial)
+describe sus límites y pruebas; el video enlazado corresponde a la demostración
+ya realizada por el equipo y no acredita una grabación posterior de esa ampliación.
+
 ## Arquitectura
 
 - `services/fotos.ts`: cámara/galería, compresión y liberación de recursos. Las

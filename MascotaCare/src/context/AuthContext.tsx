@@ -45,6 +45,9 @@ import {
   apiCompletarCita,
   apiActualizarCita,
   apiActualizarSalud,
+  apiAdjuntarHistorial,
+  apiLeerAdjunto,
+  apiEliminarAdjunto,
 } from '@/services/api';
 import type {
   AuthResponse,
@@ -92,7 +95,9 @@ interface AuthContextValue {
   actualizarCita: (id: Identificador, datos: Partial<Pick<Cita, 'titulo' | 'fecha_hora' | 'tipo_visita'>>) => Promise<void>;
   cancelarCita: (id: Identificador) => Promise<void>;
   agregarObservacion: (mascotaId: Identificador, datos: Omit<ObservacionSalud, 'id'>) => Promise<void>;
-  adjuntarHistorial: (mascotaId: Identificador, clave: string, adjuntos: AdjuntoSalud[]) => void;
+  adjuntarHistorial: (mascotaId: Identificador, clave: string, adjuntos: AdjuntoSalud[]) => Promise<void>;
+  leerAdjuntoHistorial: (mascotaId: Identificador, archivo: AdjuntoSalud) => Promise<string>;
+  eliminarAdjuntoHistorial: (mascotaId: Identificador, clave: string, adjuntoId: Identificador) => Promise<void>;
   guardarCarnet: (mascotaId: Identificador, datos: Omit<RegistroCarnet, 'id'>, id?: number) => Promise<void>;
   tratamientos: Tratamiento[];
   agregarTratamiento: (datos: NuevoTratamiento) => Promise<void>;
@@ -188,7 +193,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const anterior = anteriores.get(m.id);
         const fotos = new Map(anterior?.carnet?.map((r) => [r.id, r.comprobante]));
         return { ...m,
-          ...(anterior?.adjuntos_historial && { adjuntos_historial: anterior.adjuntos_historial }),
+          ...(m.adjuntos_historial === undefined && anterior?.adjuntos_historial && { adjuntos_historial: anterior.adjuntos_historial }),
           ...(m.carnet && fotos.size && { carnet: m.carnet.map((r) => ({ ...r, comprobante: fotos.get(r.id) ?? r.comprobante ?? null })) }),
         };
       });
@@ -273,12 +278,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     cambiosLocales.current.mascotas.add(String(mascotaId));
     setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, observaciones: [...(m.observaciones ?? []), observacion] } : m));
   }, [mascotas, token, conectado, confirmarCambio]);
-  const adjuntarHistorial = React.useCallback((mascotaId: Identificador, clave: string, adjuntos: AdjuntoSalud[]) => {
-    setHayCambiosLocales(true);
+  const adjuntarHistorial = React.useCallback(async (mascotaId: Identificador, clave: string, adjuntos: AdjuntoSalud[]) => {
+    if (!mascotas.some((m) => m.id === mascotaId)) throw new Error('Mascota no encontrada.');
+    const sesion = versionSesion.current;
+    let guardados = adjuntos;
+    if (token && conectado && esIdentificadorRemoto(mascotaId)) {
+      guardados = await apiAdjuntarHistorial(token, mascotaId, clave, adjuntos);
+      if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
+      confirmarCambio('mascotas', mascotaId);
+    } else {
+      setHayCambiosLocales(true);
+      cambiosLocales.current.mascotas.add(String(mascotaId));
+    }
     setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, adjuntos_historial: {
-      ...m.adjuntos_historial, [clave]: [...(m.adjuntos_historial?.[clave] ?? []), ...adjuntos],
+      ...m.adjuntos_historial, [clave]: [...(m.adjuntos_historial?.[clave] ?? []), ...guardados],
     } } : m));
-  }, []);
+  }, [mascotas, token, conectado, confirmarCambio]);
+  const leerAdjuntoHistorial = React.useCallback(async (mascotaId: Identificador, archivo: AdjuntoSalud) => {
+    if (!mascotas.some((m) => m.id === mascotaId)) throw new Error('Mascota no encontrada.');
+    if (!archivo.id) return archivo.uri;
+    if (!token || !conectado) throw new Error('Inicia sesión para abrir el archivo.');
+    const sesion = versionSesion.current;
+    const uri = await apiLeerAdjunto(token, mascotaId, archivo);
+    if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
+    return uri;
+  }, [mascotas, token, conectado]);
+  const eliminarAdjuntoHistorial = React.useCallback(async (mascotaId: Identificador, clave: string, adjuntoId: Identificador) => {
+    if (!token || !conectado) throw new Error('Inicia sesión para eliminar el archivo.');
+    const sesion = versionSesion.current;
+    await apiEliminarAdjunto(token, mascotaId, adjuntoId);
+    if (sesion !== versionSesion.current) throw new Error('La sesión ha cambiado.');
+    confirmarCambio('mascotas', mascotaId);
+    setMascotas((prev) => prev.map((m) => m.id === mascotaId ? { ...m, adjuntos_historial: {
+      ...m.adjuntos_historial, [clave]: (m.adjuntos_historial?.[clave] ?? []).filter((a) => String(a.id) !== String(adjuntoId)),
+    } } : m));
+  }, [token, conectado, confirmarCambio]);
   const completarCita = React.useCallback(async (id: Identificador) => {
     const cita = citas.find((c) => c.id === id);
     if (!cita || cita.estado === 'cancelado' || Date.parse(cita.fecha_hora) > Date.now()) throw new Error('La visita aún no puede marcarse como realizada.');
@@ -739,6 +773,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     cancelarCita,
     agregarObservacion,
     adjuntarHistorial,
+    leerAdjuntoHistorial,
+    eliminarAdjuntoHistorial,
     guardarCarnet,
     tratamientos,
     agregarTratamiento,

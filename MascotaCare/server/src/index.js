@@ -31,7 +31,9 @@ app.use(cors({
     return callback(new Error('Origen no permitido por CORS.'));
   },
 }));
-app.use(express.json({ limit: '1mb' })); // Parseo de cuerpos JSON.
+// Autorizar antes de aceptar el cuerpo mayor destinado exclusivamente a adjuntos.
+app.use('/api/mascotas/:id/adjuntos', authMiddleware, require('./routes/adjuntos.routes'));
+app.use(express.json({ limit: '1mb' })); // Los demás recursos mantienen su límite.
 
 // Ruta de salud para comprobar que el servidor está vivo.
 app.get('/api/estado', (_req, res) => {

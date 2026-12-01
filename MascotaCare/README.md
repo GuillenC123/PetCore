@@ -89,7 +89,7 @@ MascotaCare/
 | Carnet, tratamientos, tomas y observaciones clínicas | PostgreSQL mediante API, o memoria de la sesión en demostración. |
 | Editar perfil | PostgreSQL mediante API, o memoria de la sesión en demostración. |
 | Fotos de perfil, mascotas y comprobantes del carnet | Guardado mediante la API en cuentas reales; excluidos de la caché local de respuestas. |
-| PDF y archivos adjuntos del historial | Memoria de la sesión; no se suben a un almacenamiento permanente. |
+| PDF e imágenes adjuntas del historial | PostgreSQL (`AdjuntoHistorial`), con acceso por propietario, recuperación y borrado; en demo son temporales. |
 
 La sesión tampoco se recupera automáticamente. Los cambios locales se protegen al actualizar las listas durante la sesión y se pierden al reiniciar o salir. La copia de respuestas de API permanece por usuario y se reutiliza después de autenticarse nuevamente. La app usa la API para crear mascotas y visitas, actualizar ficha, peso, perfil y salud clínica, y editar, cancelar o completar visitas.
 
@@ -338,7 +338,7 @@ El equipo confirmó el 1 de diciembre de 2026 que la app ya fue probada y que ex
 - [Ver demostración de PetCore en YouTube](https://youtu.be/1vvpza_j6tY).
 - [Registro de pruebas, evidencias y entrega](../docs/ENTREGA-FINAL.md#pruebas-y-evidencias).
 
-La revisión automatizada de esa fecha terminó con **21 scripts del frontend y 105 pruebas del backend correctos**. Las suites utilizan simulaciones y complementan las pruebas funcionales de la app. El enlace del video fue proporcionado por el equipo.
+La revisión automatizada actual terminó con **22 scripts del frontend y 107 pruebas del backend correctos**. La prueba adicional `npm run test:adjuntos`, ejecutada desde `server/`, verificó PostgreSQL real, reinicio de API, nuevo acceso, permisos y eliminación. Las suites con simulaciones complementan las pruebas funcionales de la app. El enlace del video fue proporcionado por el equipo y corresponde a su demostración previa, no a una grabación nueva de esta ampliación.
 
 Para organizar la sustentación se pueden señalar en la grabación estos aspectos, cuando correspondan al contenido mostrado:
 
@@ -385,6 +385,36 @@ la migración `006-fotos.sql` conserva los datos actuales. Las fotos se recupera
 al volver a acceder; en demo permanecen en los datos de la sesión.
 `node scripts/test-fotos.cjs` comprueba selección, conversión, errores y recarga.
 En `server`, `npm run test:fotos` comprueba el flujo con la API local iniciada.
+
+## Adjuntos persistentes del historial
+
+El historial permite adjuntar **PDF, JPEG, PNG y WebP** a citas realizadas, aplicaciones del carnet, tratamientos y observaciones. Los archivos se guardan en PostgreSQL como `BYTEA`, en `AdjuntoHistorial`, asociados a la mascota y a la clave del evento. No se guardan como rutas del teléfono ni se sirven mediante enlaces públicos.
+
+- Hasta **3 archivos por selección**, **5 MiB en total por selección** y **20 adjuntos por mascota**.
+- La API valida nombre, tipo, firma del contenido y tamaño; comprueba que el evento pertenece a la mascota y que esta pertenece al usuario autenticado.
+- La subida es transaccional. La interfaz espera la confirmación del servidor antes de informar del guardado. Un fallo conserva la lista anterior.
+- Las listas de mascotas incluyen solo los metadatos de los adjuntos. Al abrirlos se descarga el contenido con JWT: las fotos se amplían y los PDF se abren o comparten en móvil y se descargan en web.
+- Eliminar un adjunto requiere confirmación. Eliminar la mascota elimina sus archivos mediante la relación con borrado en cascada.
+- Los metadatos y contenidos de estos archivos no se incorporan a AsyncStorage. Para recuperarlos y abrirlos se requiere conexión a la API. En móvil, compartir un PDF crea una copia en la caché privada del dispositivo para el visor externo.
+- En demo los archivos se conservan solo durante la sesión. Los adjuntos temporales de versiones antiguas deben volver a seleccionarse para guardarse permanentemente.
+
+Para actualizar una base existente, desde `MascotaCare/server/`, con PostgreSQL encendido y `.env` configurado:
+
+```bash
+npm run db:migrate
+npm run dev
+```
+
+La migración `008-adjuntos-historial.sql` crea la tabla y su índice sin borrar los datos existentes. Las instalaciones nuevas incluyen lo mismo en `db/schema.sql`. Para reproducir las comprobaciones:
+
+```bash
+# Desde MascotaCare/
+node scripts/test-adjuntos.cjs
+# Desde MascotaCare/server/, con PostgreSQL disponible
+npm run test:adjuntos
+```
+
+La prueba real levanta una API temporal y crea cuentas propias que elimina al terminar. El frontend declara `expo-file-system` 58.0.12 para leer archivos nativos y preparar las copias de PDF; se utiliza la API asíncrona de SDK 58. El APK versión 6 no incorpora esta ampliación de interfaz y requiere actualizarse para utilizarla.
 
 ## Catálogo de razas en español
 
