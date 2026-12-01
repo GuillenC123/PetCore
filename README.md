@@ -4,6 +4,13 @@ Aplicación para que los dueños organicen la salud y los cuidados de sus mascot
 
 La interfaz usa la marca **PetCore**; el proyecto y la configuración de Expo conservan el nombre `MascotaCare`. El frontend contempla Android, iOS y web.
 
+## Demostración y entrega
+
+- [Video demostrativo de PetCore](https://youtu.be/1vvpza_j6tY).
+- El equipo confirmó que la app ya fue probada y que el video fue realizado.
+- Existe un APK Android versión interna 6. Los cambios posteriores del repositorio requieren una nueva compilación para verse en la app instalada.
+- [Documentación técnica y registro de entrega final](docs/ENTREGA-FINAL.md).
+
 ## Funcionalidades actuales
 
 | Área | Funciones |
@@ -17,12 +24,15 @@ La interfaz usa la marca **PetCore**; el proyecto y la configuración de Expo co
 | Historial | Eventos de salud, consultas, observaciones y adjuntos PDF o fotografías. |
 | Recordatorios | Crear, editar, completar, posponer y repetir tareas. |
 | Perfil y acceso | Login, registro, edición de perfil, ayuda y cierre de sesión. |
+| Cámara y fotografías | Captura o selección de fotos del usuario, mascotas y comprobantes del carnet. |
+| Avisos locales | Citas, tomas y recordatorios programados en el dispositivo, con permisos y prueba de recepción. |
+| Configuración | Servidor configurable, permisos y apariencia clara, oscura o automática. |
 
-Agendar visitas desde el frontend ya funciona durante la sesión: crea una cita y un recordatorio y cambia la mascota a `malestar`. Los avisos de cuidados se pueden activar en Perfil para programar notificaciones locales en Android/iOS.
+Agendar una visita guarda su cita y recordatorio mediante la API, sin cambiar automáticamente el estado de salud. Se distinguen consulta por malestar, control preventivo, vacunación, desparasitación, seguimiento y otro. Al completar una vacunación o desparasitación se ofrece abrir el carnet para confirmar los datos; la cita no registra por sí sola una aplicación.
 
 ## Arquitectura y tecnologías
 
-El frontend usa **React Native 0.88.0, React 19.3.0, Expo SDK 58, Expo Router y TypeScript 6**. React Context comparte sesión y datos; `useCargaDatos` coordina recuperación, consultas y guardado; las utilidades procesan las respuestas y `fetch` consulta la API. AsyncStorage conserva una copia por usuario.
+El frontend usa **React Native 0.88.0, React 19.3.0, Expo SDK 58, Expo Router y TypeScript 6**. React Context comparte sesión y datos; `useCargaDatos` coordina recuperación, consultas y guardado; las utilidades procesan las respuestas y `fetch` consulta la API. AsyncStorage conserva caché y preferencias. `expo-image-picker`, `expo-image-manipulator` y `expo-notifications` integran las funciones nativas.
 
 La API propia usa **Node.js, Express 4, PostgreSQL y pg**, con validaciones, consultas SQL parametrizadas, bcrypt y JWT.
 
@@ -38,29 +48,32 @@ PetCore/
 │   ├── server/src/       API Express
 │   ├── server/db/        Esquema y datos iniciales
 │   └── scripts/          Pruebas del frontend
-└── docs/                 Plan de desarrollo
+└── docs/                 Documentación técnica, entrega y antecedentes
 ```
 
 Después del acceso, el flujo es **recuperar copia local → mostrarla → consultar API → actualizar interfaz → guardar nueva copia**. Las consultas siguen pasando por contexto, cliente HTTP, Express y PostgreSQL. Demo utiliza una copia independiente.
 
-## Estado del avance 2
+## Estado del proyecto final
 
 | Requisito | Estado |
 | --- | --- |
 | `useState` y `useEffect` con funciones reales | Cumplido: formularios, estado compartido y vencimientos. |
-| Obtener, procesar y mostrar datos de API | Implementado en código mediante la API propia. |
+| Obtener, procesar y mostrar datos de API | Implementado mediante la API propia y el catálogo de razas en español. |
 | Carga, error y vacío | Implementado: consulta atómica, indicador de carga, error con reintento y vacío tras una respuesta correcta. |
 | AsyncStorage: guardar, recuperar y reutilizar | Implementado y probado: recuperación por usuario, guardado y reutilización dentro de la app. |
 | Flujo integrado | Implementado y probado: hooks, API, interfaz y almacenamiento conectados. |
-| README y evidencias | Documentación actualizada; capturas o video del flujo completo pendientes. |
+| Cámara, permisos y notificaciones | Integrados en el flujo de perfil, mascotas, carnet y agenda. |
+| Interfaz | Temas, animaciones y adaptación a móvil/tablet. |
+| Pruebas y video | Realizados según confirmación del equipo; video enlazado en esta documentación. |
+| Build | APK Android versión interna 6 generado; debe recompilarse para incluir los últimos cambios locales. |
 
-Crear mascotas o visitas, editar el perfil y registrar datos de salud modifica el estado en memoria. Crear, editar y posponer recordatorios también es local. Completar un recordatorio existente de API sí intenta guardar su estado en el servidor. La sesión y los cambios locales se pierden al reiniciar o salir.
+En cuentas reales, el perfil, las fotos, las mascotas, las visitas, los recordatorios y los datos clínicos se guardan mediante la API en PostgreSQL. AsyncStorage conserva una copia por usuario y servidor para reutilizar datos después de autenticarse. La caché no recupera automáticamente la sesión ni reemplaza el servidor.
 
-AsyncStorage 2.2.0 guarda las respuestas de API y las confirmaciones de recordatorios. La interfaz indica procedencia, fecha, actualización y errores; ofrece Actualizar, Reintentar y Guardar copia. Un fallo de API conserva los datos disponibles. Actualizar protege las ediciones locales durante la sesión, pero esas ediciones siguen sin persistencia.
+Los PDF y archivos adjuntos del historial permanecen durante la sesión; no existe almacenamiento permanente para esos archivos. El modo demo mantiene datos separados y no acredita persistencia real. Los avisos son locales, no push: los ya programados se entregan mediante el sistema, y los cambios remotos se incorporan al sincronizar la app.
 
 ## Ejecución
 
-Necesitas Node.js y npm; PostgreSQL para la API real. La [referencia de Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/) indica Node.js 22.13.x como mínimo para ese SDK. Usa Expo Go compatible con SDK 58.
+Necesitas Node.js compatible con Expo SDK 58, npm y PostgreSQL para la API real. Consulta la [referencia de Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/) y la guía de instalación.
 
 Desde la raíz:
 
@@ -72,12 +85,25 @@ npm start
 
 Pulsa `w` para web. La [guía completa](MascotaCare/README.md#ejecutar-el-proyecto) documenta PostgreSQL, configuración e inicio del servidor, conexión desde dispositivos y comprobaciones.
 
-Sin servidor, puedes entrar con `ana.garcia@email.com` y contraseña `123456`. Este modo usa mocks y una copia local independiente; no demuestra consumo real de API.
+Para usar la API real, PostgreSQL debe tener su servicio en ejecución. Después de crear la base, aplicar el esquema y configurar `server/.env` siguiendo la guía, abre otra terminal desde la raíz del repositorio:
+
+```bash
+cd MascotaCare/server
+npm install
+npm run db:migrate
+npm run dev
+```
+
+Si ya estás en `MascotaCare/`, basta con `cd server`. Estos comandos ejecutan migraciones y el backend; no encienden PostgreSQL. Para una base nueva, aplica primero el esquema de la guía. Los comandos `psql` pueden ejecutarse desde otra carpeta si la ruta al archivo SQL es correcta.
+
+En un dispositivo físico, abre **Configurar servidor** desde el inicio de sesión. Introduce, por ejemplo, `http://192.168.1.20:4000/api`, pulsa **Probar conexión** y luego **Guardar dirección**. Sustituye esa IP por la del equipo de la API. Equipo y dispositivo deben poder comunicarse por la red; el APK no incluye el backend ni PostgreSQL. La [guía de conexión del APK](MascotaCare/README.md#conexion-del-apk-con-el-backend) detalla el procedimiento.
 
 ## Documentación y desarrollo
 
 - [Guía de la aplicación y uso en tablet](MascotaCare/README.md).
-- [Plan del avance 2 por ramas](docs/PLAN-DESARROLLO.md).
-- [Evidencias pendientes](MascotaCare/README.md#evidencias-del-funcionamiento).
+- [Arquitectura, alcance y entrega final](docs/ENTREGA-FINAL.md).
+- [Cámara, permisos y notificaciones](docs/APF3.md).
+- [Plan histórico del avance 2](docs/PLAN-DESARROLLO.md).
+- [Evidencias del funcionamiento](MascotaCare/README.md#evidencias-del-funcionamiento).
 
-`dev` ya reúne `funciones` y `visual`. Las etapas de API y servicio de caché están implementadas en `api-estados` y `storage`. El paso 3 está implementado en `flujo`, equivalente a `feat/flujo-integrado`. Quedan la verificación con PostgreSQL real y las capturas o video del paso 4.
+`dev` reúne la integración de los avances, incluido `avance-3`. El plan del avance 2 se conserva como antecedente; el estado actual se describe en la documentación de entrega final. Los cambios locales de código y documentación deben confirmarse y subirse antes de cerrar la entrega.

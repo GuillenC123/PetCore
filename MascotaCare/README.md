@@ -2,12 +2,16 @@
 
 Aplicación para que los dueños organicen la salud y los cuidados de sus mascotas. La interfaz utiliza PetCore; el proyecto y la configuración de Expo conservan el nombre MascotaCare. El frontend está desarrollado con React Native, Expo y TypeScript. El proyecto también incluye una API con Express y una base de datos PostgreSQL.
 
+[Video demostrativo](https://youtu.be/1vvpza_j6tY) · [Documentación técnica y entrega final](../docs/ENTREGA-FINAL.md).
+
+El equipo confirmó que la app ya fue probada y que el video fue realizado. Esta guía describe el funcionamiento actual; el [plan del avance 2](../docs/PLAN-DESARROLLO.md) se conserva como antecedente histórico.
+
 ## ¿Qué contiene?
 
 - **Inicio:** resumen de mascotas, citas y recordatorios pendientes.
 - **Mascotas y ficha de salud:** registro, detalle, nacimiento o edad aproximada, sexo, alergias y condiciones.
 - **Agenda:** visitas, tomas de medicamentos y recordatorios, con filtros por mascota y fecha. Con la API conectada, crear, editar, cancelar y completar visitas se guarda en la cuenta.
-- **Recordatorios:** crear, editar, completar, posponer y repetir tareas diarias, semanales o mensuales, desde la campana o Notificaciones.
+- **Recordatorios:** crear, editar, completar, posponer y repetir tareas diarias, semanales o mensuales, desde la campana o la agenda.
 - **Peso:** mediciones, correcciones, historial y gráfica; una medición por fecha.
 - **Carnet:** vacunas, desparasitación, próximas aplicaciones y fotografías de comprobantes.
 - **Tratamientos:** indicaciones, duración, horarios y tomas administradas u omitidas.
@@ -84,7 +88,8 @@ MascotaCare/
 | Crear mascotas, actualizar su ficha básica o peso, crear, editar, cancelar y completar visitas | PostgreSQL mediante API, o memoria de la sesión en demostración. |
 | Carnet, tratamientos, tomas y observaciones clínicas | PostgreSQL mediante API, o memoria de la sesión en demostración. |
 | Editar perfil | PostgreSQL mediante API, o memoria de la sesión en demostración. |
-| Adjuntos de salud | Memoria de la sesión. |
+| Fotos de perfil, mascotas y comprobantes del carnet | Guardado mediante la API en cuentas reales; excluidos de la caché local de respuestas. |
+| PDF y archivos adjuntos del historial | Memoria de la sesión; no se suben a un almacenamiento permanente. |
 
 La sesión tampoco se recupera automáticamente. Los cambios locales se protegen al actualizar las listas durante la sesión y se pierden al reiniciar o salir. La copia de respuestas de API permanece por usuario y se reutiliza después de autenticarse nuevamente. La app usa la API para crear mascotas y visitas, actualizar ficha, peso, perfil y salud clínica, y editar, cancelar o completar visitas.
 
@@ -105,6 +110,8 @@ npm install --prefix server
 
 ### 2. PostgreSQL
 
+PostgreSQL debe estar instalado y su servicio en ejecución. Entrar en `server/` no inicia PostgreSQL: esa carpeta contiene la API que se conecta a la base de datos.
+
 En `psql` o pgAdmin, con permiso para crear bases de datos y fuera de una transacción:
 
 ```sql
@@ -119,11 +126,19 @@ psql -h localhost -p 5432 -U postgres -d MascotaCare -v ON_ERROR_STOP=1 -f serve
 
 Ajusta host, puerto y usuario a tu instalación. También puedes ejecutar `server/db/schema.sql` desde pgAdmin conectado a esa base de datos.
 
+Para el comando anterior no necesitas hacer `cd server`, porque se ejecuta desde `MascotaCare/`. Si ya estás en `MascotaCare/server/`, la ruta cambia a `db/schema.sql`:
+
+```bash
+psql -h localhost -p 5432 -U postgres -d MascotaCare -v ON_ERROR_STOP=1 -f db/schema.sql
+```
+
+Son dos alternativas para aplicar el mismo esquema; utiliza solo la que corresponda a tu carpeta actual.
+
 El script crea las tablas. Solo inserta a Ana García y sus datos de prueba si `Usuario` está vacía; una base de datos con usuarios existentes no recibe automáticamente la cuenta demo.
 
 ### 3. Servidor
 
-Entra en `server/` y copia `.env.example` a `.env`:
+Desde `MascotaCare/`, entra en `server/` y copia `.env.example` a `.env` si todavía no lo tienes configurado:
 
 ```bash
 cd server
@@ -149,6 +164,12 @@ Configura `.env`:
 - `CORS_ORIGINS`: orígenes web autorizados separados por comas; para Expo web local usa `http://localhost:8081`. Las apps nativas no envían este origen.
 - `JWT_EXPIRES_IN`: duración del token; el ejemplo utiliza `7d`.
 
+Para actualizar una base existente, con PostgreSQL encendido y `.env` configurado, ejecuta las migraciones desde `MascotaCare/server/`:
+
+```bash
+npm run db:migrate
+```
+
 Desde `MascotaCare/server/`, inicia la API para que dotenv lea ese `.env`:
 
 ```bash
@@ -156,6 +177,8 @@ npm run dev
 ```
 
 También puedes usar `npm start`. Abre `http://localhost:4000/api/estado`: debe responder con `estado: "ok"`. Este endpoint solo verifica que la API está encendida. Para comprobar PostgreSQL, registra una cuenta o inicia sesión y consulta sus datos.
+
+En esta guía, `npm run dev` y `npm run db:migrate` se ejecutan dentro de `server/`. Si estás en la raíz del repositorio (`PetCore/`), entra directamente con `cd MascotaCare/server`.
 
 ### 4. Frontend y dispositivos
 
@@ -167,13 +190,15 @@ npm start
 
 Pulsa `w` para web. También existen `npm run web`, `npm run android` y `npm run ios`; los destinos móviles requieren el entorno correspondiente.
 
-La URL se puede configurar con `EXPO_PUBLIC_API_URL`, siguiendo las [variables de entorno de Expo](https://docs.expo.dev/guides/environment-variables/). Desde `MascotaCare/`, copia `.env.example` a `.env.local`, descomenta la variable y escribe la URL completa, incluyendo `/api`:
+La dirección puede configurarse desde **Configurar servidor**, en el inicio de sesión, usando Probar conexión y Guardar dirección. Esa selección se conserva en AsyncStorage y tiene prioridad sobre el valor predeterminado. Cambiar de servidor requiere cerrar sesión; la caché de cuentas reales se separa también por servidor.
+
+Para establecer el valor predeterminado del frontend de desarrollo se puede usar `EXPO_PUBLIC_API_URL`, siguiendo las [variables de entorno de Expo](https://docs.expo.dev/guides/environment-variables/). Desde `MascotaCare/`, copia `.env.example` a `.env.local`, descomenta la variable y escribe la URL completa, incluyendo `/api`:
 
 ```dotenv
 EXPO_PUBLIC_API_URL=http://192.168.1.20:4000/api
 ```
 
-Cambia la IP por la del equipo de tu API y usa su puerto. Reinicia Expo después del cambio. Si omites la variable, `src/services/api.ts` utiliza estos valores:
+Cambia la IP por la del equipo de tu API y usa su puerto. Reinicia Expo después del cambio. Si hay una dirección guardada desde la app, actualízala también. Las direcciones recomendadas por destino son:
 
 | Destino | Host |
 | --- | --- |
@@ -182,7 +207,36 @@ Cambia la IP por la del equipo de tu API y usa su puerto. Reinicia Expo después
 | Simulador iOS en el equipo de la API | `localhost`. |
 | Teléfono o tablet físicos | IP LAN del equipo de la API, por ejemplo `192.168.1.20`. |
 
-En dispositivos físicos, define la IP y el puerto mediante `EXPO_PUBLIC_API_URL`. Equipo y dispositivo deben comunicarse en la red y el puerto debe ser accesible. Si cambias `PORT` en el servidor, utiliza el mismo puerto en la URL del frontend.
+Sin variable ni dirección guardada, el código utiliza `10.0.2.2` en Android y `localhost` en los demás destinos. En dispositivos físicos configura la IP real del backend mediante Configurar servidor o el valor predeterminado de desarrollo. Equipo y dispositivo deben comunicarse en la red y el puerto debe ser accesible. Si cambias `PORT`, utiliza el mismo puerto en la URL del frontend.
+
+<a id="conexion-del-apk-con-el-backend"></a>
+
+### Conexión del APK con el backend
+
+El APK no necesita Expo ni Metro abiertos para ejecutarse. El backend y PostgreSQL sí deben estar disponibles para iniciar sesión y consultar o guardar datos de cuentas reales.
+
+1. Enciende el servicio de PostgreSQL e inicia la API desde `MascotaCare/server/` con `npm run dev`.
+2. Comprueba que la tablet puede acceder al equipo del backend y al puerto configurado, normalmente `4000`.
+3. En el inicio de sesión, pulsa **Configurar servidor** e introduce `http://IP_DEL_EQUIPO:4000/api`, sustituyendo `IP_DEL_EQUIPO` por la IP real de esa computadora.
+4. Pulsa **Probar conexión** y después **Guardar dirección**. La prueba comprueba `/api/estado`; no consulta PostgreSQL ni guarda la dirección por sí sola.
+5. Vuelve al inicio y accede con una cuenta de esa API. Para cambiar de servidor con una sesión abierta, ciérrala primero.
+
+Si cambia la IP del equipo, actualiza esa dirección sin recompilar el APK. `localhost` en la tablet se refiere a la propia tablet. Una API pública con dirección HTTPS estable requiere desplegar también el backend; subir solo PostgreSQL no elimina la dependencia de la computadora que lo ejecuta.
+
+### Compilar un APK Android
+
+Desde la raíz del repositorio:
+
+```bash
+cd MascotaCare
+npm install
+npx eas-cli@latest login
+npx eas-cli@latest build --platform android --profile preview-local
+```
+
+El perfil de `eas.json` genera un APK de distribución interna, no una publicación en Google Play. Incluye una URL LAN predeterminada ilustrativa; la selección guardada en Configurar servidor permite usar la dirección real. `app.config.ts` habilita HTTP para ese perfil y declara el permiso de alarmas precisas. `.easignore` excluye servidor, variables locales, claves y adjuntos del archivo enviado a EAS.
+
+Se generó la versión interna Android **6**, con paquete `com.petcore.mascotacare`. Los cambios posteriores, incluida la retirada del texto de credenciales demo del inicio de sesión, requieren otro APK. Antes de generar una actualización aumenta `android.versionCode` y conserva el paquete y la firma para instalarla sobre la anterior. Las credenciales de Expo y los requisitos del servicio de compilación se configuran en el entorno de quien genera el build.
 
 ## Modo demostración
 
@@ -201,6 +255,8 @@ Inicio, agenda, ficha de salud, perfil y recordatorios distribuyen el contenido 
 
 Para probar un cambio de orientación en Expo Go, cierra y vuelve a abrir el proyecto después de cambiar `app.json`, y activa el giro automático en la tablet. En una aplicación instalada mediante APK es necesario generar una nueva compilación para aplicar cambios en la orientación nativa.
 
+<a id="comprobar-el-codigo"></a>
+
 ## Comprobar el código
 
 Desde `MascotaCare/`:
@@ -213,7 +269,7 @@ npm test --prefix server
 
 Las pruebas del servidor recorren rutas HTTP y sustituyen PostgreSQL; no verifican una base de datos real. El lint de Expo tiene como alcance predeterminado el frontend.
 
-Para los veinte scripts del frontend en PowerShell:
+Para ejecutar todos los scripts del frontend en PowerShell:
 
 ```powershell
 $falloPruebas = $false
@@ -245,9 +301,9 @@ El hook `src/hooks/use-carga-datos.ts` utiliza `src/services/storage.ts`. Mantie
 - `leerCache(destino)` devuelve `disponible`, `ausente`, `corrupta`, `incompatible` o `error`. Solo `disponible` incluye datos utilizables.
 - `eliminarCache(destino)` elimina únicamente esa clave; un fallo rechaza con `ErrorStorage`.
 - El destino contiene `usuarioId` y `origen` (`api` o `demo`). Un destino inválido rechaza sin acceder al almacenamiento.
-- La clave es `petcore:cache:v1:<origen>:usuario:<id>`. IDs seguros numéricos y sus equivalentes en texto comparten la misma clave; BIGINT grandes conservan su precisión.
+- La clave base es `petcore:cache:v1:<origen>:usuario:<id>`. En cuentas API se añade `:servidor:<URL codificada>` para separar los datos de distintos servidores. IDs seguros numéricos y sus equivalentes en texto comparten la misma clave; BIGINT grandes conservan su precisión.
 - La instantánea contiene versión, propietario, origen, fecha de actualización y las tres listas. Se valida antes de guardar y después de leer.
-- Se guardan los campos de las respuestas actuales de mascotas y citas, y los campos de recordatorios, incluidas las opciones de repetición cuando existen. No incluye sesión, tokens, contraseñas, adjuntos locales ni las colecciones clínicas, que se recuperan desde la API al actualizar los datos.
+- Se guardan los campos estructurados de mascotas, citas y recordatorios, incluidos datos clínicos de la mascota, tipos de visita y opciones de repetición. No incluye sesión, tokens, contraseñas, fotos, comprobantes ni adjuntos locales. Las imágenes se recuperan desde la API al actualizar los datos.
 - Las operaciones de una clave se ejecutan en orden; usuarios u orígenes distintos pueden operar simultáneamente. Una escritura captura sus datos al solicitarla.
 - Una lectura corrupta o incompatible no borra automáticamente el contenido. El hook informa fallos de recuperación o guardado en `estadoDatos.errorCache` sin descartar los datos disponibles.
 
@@ -262,7 +318,7 @@ node scripts/test-storage.cjs
 node scripts/test-flujo.cjs
 ```
 
-## Estado del avance 2
+## Estado de la integración
 
 | Requisito | Estado |
 | --- | --- |
@@ -271,13 +327,20 @@ node scripts/test-flujo.cjs
 | Carga, error y vacío | Implementado: consulta atómica, indicador de carga, error con reintento y vacío después de una respuesta correcta. |
 | AsyncStorage | Implementado y probado: lectura, guardado y reutilización por usuario dentro de la app. |
 | Flujo integrado | Implementado y probado en `flujo`: recuperación, API, interfaz y persistencia coordinadas. |
-| README y evidencias | Documentación actualizada; evidencias del flujo completo pendientes. |
+| Cámara, permisos y avisos locales | Integrados con formularios, agenda, preferencias y navegación. |
+| Pruebas y video | Realizados según confirmación del equipo; video enlazado en la sección siguiente. |
+| Documentación final | Arquitectura, instalación, persistencia, build y límites en la guía y en `docs/ENTREGA-FINAL.md`. |
 
 ## Evidencias del funcionamiento
 
-Todavía no se han incorporado capturas o video del avance 2. Las pruebas automatizadas acompañan la verificación, pero no sustituyen la demostración con API real y recuperación local.
+El equipo confirmó el 1 de diciembre de 2026 que la app ya fue probada y que existe un video demostrativo:
 
-La rama de evidencias añadirá archivos en `docs/evidencias/` en la raíz y los enlazará aquí. Debe mostrar:
+- [Ver demostración de PetCore en YouTube](https://youtu.be/1vvpza_j6tY).
+- [Registro de pruebas, evidencias y entrega](../docs/ENTREGA-FINAL.md#pruebas-y-evidencias).
+
+La revisión automatizada de esa fecha terminó con **21 scripts del frontend y 105 pruebas del backend correctos**. Las suites utilizan simulaciones y complementan las pruebas funcionales de la app. El enlace del video fue proporcionado por el equipo.
+
+Para organizar la sustentación se pueden señalar en la grabación estos aspectos, cuando correspondan al contenido mostrado:
 
 1. Obtención de datos de API con PostgreSQL activo.
 2. Datos procesados en Inicio o Agenda.
@@ -287,7 +350,7 @@ La rama de evidencias añadirá archivos en `docs/evidencias/` en la raíz y los
 6. Recuperación de AsyncStorage tras cerrar y abrir la app.
 7. Actualización de los datos guardados tras otra consulta de API.
 
-Cada evidencia debe indicar plataforma, pasos, resultado y si utiliza API, caché o demo. Consulta el [plan por ramas](../docs/PLAN-DESARROLLO.md).
+Al describir cada evidencia conviene indicar plataforma, versión del APK y si utiliza API, caché o demo. El [plan por ramas](../docs/PLAN-DESARROLLO.md) es histórico; los límites y el estado actual están en la documentación de entrega final.
 
 
 ### Datos de mascota y ficha de salud
@@ -319,7 +382,7 @@ se prepara o guarda y los errores permiten reintentar.
 La API valida la foto y PostgreSQL conserva `imagen` en columnas TEXT de usuarios
 y mascotas. Para bases existentes ejecutar `npm run db:migrate` en `server`;
 la migración `006-fotos.sql` conserva los datos actuales. Las fotos se recuperan
-al volver a acceder; en demo se conservan en los datos de demostración.
+al volver a acceder; en demo permanecen en los datos de la sesión.
 `node scripts/test-fotos.cjs` comprueba selección, conversión, errores y recarga.
 En `server`, `npm run test:fotos` comprueba el flujo con la API local iniciada.
 
@@ -428,8 +491,9 @@ requiere volver a abrir la app.
 Las pruebas `test-permisos.cjs` y `test-avisos-locales.cjs` utilizan adaptadores
 simulados y verifican aceptación, rechazo, bloqueo, aislamiento, concurrencia,
 reintento, cambios de fecha, preferencias y apertura de cuidados. La prueba
-real de cámara y recepción fuera de la app debe realizarse en Android/iOS.
-Consulta el protocolo de evidencias en `../docs/APF3.md`.
+real de cámara y recepción fuera de la app corresponde a Android/iOS. El equipo
+confirmó la realización de pruebas y del video; el protocolo sirve para repetir
+escenarios. Consulta la [documentación APF3](../docs/APF3.md).
 
 ### Compatibilidad de avisos con Expo Go SDK 58
 

@@ -1,5 +1,14 @@
 # Plan de desarrollo del avance 2
 
+> **Documento histórico.** El contenido siguiente conserva el alcance y las
+> tareas previstos para el avance 2; sus pendientes, versiones y resultados de
+> pruebas corresponden a esa etapa, no al estado actual del producto.
+> Las integraciones posteriores ya incorporaron escrituras de API, ficha de
+> salud, cámara, permisos y notificaciones. El equipo confirmó las pruebas y el
+> [video demostrativo](https://youtu.be/1vvpza_j6tY).
+> Consulta el [README actual](../README.md) y la
+> [entrega final](ENTREGA-FINAL.md) para instalación, alcance y evidencias vigentes.
+
 Objetivo: completar API con estados, AsyncStorage, el flujo integrado y evidencias. Los hooks ya tienen funciones reales y el consumo y procesamiento de API están implementados en código.
 
 Las etapas 1, 2 y 3 se implementaron en `api-estados`, `storage` y `flujo`. Las dos últimas corresponden a `feat/asyncstorage` y `feat/flujo-integrado` del plan. La etapa 4 sigue pendiente. `dev` ya reúne `funciones` y `visual`. Cada rama se crea desde `dev` después de integrar la anterior.

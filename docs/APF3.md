@@ -2,10 +2,15 @@
 
 ## Alcance
 
-La rama integra captura de fotografías, gestión de permisos y notificaciones
-locales con la agenda de PetCore. No utiliza un servicio push externo.
+La implementación está integrada en `dev` y conecta captura de fotografías,
+gestión de permisos y notificaciones locales con la agenda de PetCore.
+No utiliza un servicio push externo ni acceso al calendario.
 
-| Criterio | Implementación | Evidencia que debe capturarse |
+El equipo confirmó que la app ya fue probada y que existe un
+[video demostrativo](https://youtu.be/1vvpza_j6tY). El registro actual está en la
+[documentación de entrega final](ENTREGA-FINAL.md#pruebas-y-evidencias).
+
+| Criterio | Implementación | Qué mostrar en la sustentación |
 | --- | --- | --- |
 | Hardware | Cámara en perfil, mascotas y comprobantes | Tomar una foto y mostrar el resultado guardado |
 | Permisos | Solicitud contextual, rechazo, bloqueo y Ajustes | Aceptar y rechazar; regresar desde Ajustes |
@@ -18,13 +23,17 @@ locales con la agenda de PetCore. No utiliza un servicio push externo.
 - `services/fotos.ts`: cámara/galería, compresión y liberación de recursos. Las
   imágenes de perfil son cuadradas; los comprobantes mantienen su proporción.
 - `services/permisos.ts`: normalización de estados, canal Android y Ajustes.
-  No solicita permisos durante el arranque de la aplicación.
+  Incluye Alarmas y recordatorios para los horarios precisos. No solicita
+  permisos durante el arranque de la aplicación.
 - `utils/avisos-locales.ts`: transforma la agenda en avisos futuros y valida el
   destino al tocar una notificación. IDs de cuenta grandes conservan precisión.
 - `services/sincronizar-avisos.ts`: reconcilia avisos existentes y deseados en
   una cola; invalida operaciones antiguas y conserva notificaciones ajenas.
 - `services/avisos-dispositivo.ts`: adaptador Expo Notifications, cargado solo
-  cuando se necesitan operaciones nativas.
+  cuando se necesitan operaciones nativas. Consulta los avisos reales antes
+  de mostrarlos como confirmados.
+- `services/notificaciones-locales-api.ts`: fachada que importa las funciones
+  locales sin cargar los módulos push no utilizados.
 - `LocalNotificationsContext`: preferencias por cuenta/dispositivo, ciclo de
   vida, actualización de datos y respuesta a notificaciones.
 - `cuidado.tsx`: muestra el cuidado actual con las acciones de la agenda, o un
@@ -33,21 +42,25 @@ locales con la agenda de PetCore. No utiliza un servicio push externo.
 ## Configuración
 
 1. Instalar las dependencias con `npm install` en `MascotaCare`.
-2. Iniciar la API si se va a demostrar persistencia real y configurar su URL LAN.
-3. Iniciar Expo y abrir la aplicación en un teléfono Android/iOS compatible.
-4. En Perfil, activar Avisos de cuidados y aceptar el permiso del sistema.
+2. Iniciar PostgreSQL y la API, y configurar su dirección desde el inicio de
+   sesión mediante Configurar servidor.
+3. Instalar el APK propio para la demostración Android; Expo se utiliza para
+   el desarrollo y no necesita permanecer abierto para ejecutar el APK.
+4. En Perfil → Configuración, activar Avisos de cuidados y aceptar el permiso.
+5. En Android, permitir Alarmas y recordatorios para las tomas y el aviso a la
+   hora de la cita.
 
 `app.json` declara el mensaje de cámara y el plugin `expo-notifications`.
 Una aplicación instalada debe recompilarse para incorporar estos cambios.
-Expo Go utiliza sus propios permisos y ajustes. Las notificaciones locales
-están disponibles en Expo Go; las remotas en Android necesitan un development
-build, pero no forman parte de esta entrega. No se solicita acceso al micrófono.
+Expo Go utiliza sus propios permisos y ajustes. La entrega Android utiliza el
+APK propio con las dependencias nativas del proyecto. No se solicita acceso al
+micrófono. La configuración de alarmas precisas se declara en `app.config.ts`.
 
-## Protocolo de pruebas en teléfono
+## Protocolo para repetir las pruebas
 
 Registrar modelo, versión del sistema, fecha, tipo de compilación y si se usó
-API o demo. Estos pasos están pendientes de ejecución real en un dispositivo;
-las pruebas con adaptadores no sustituyen esa evidencia.
+API o demo. El equipo confirmó la realización de pruebas y del video. La lista
+siguiente se conserva como protocolo para repetir escenarios en la sustentación.
 
 1. Desde Añadir mascota o Editar perfil, pulsar Tomar foto, permitir cámara y
    guardar. Volver a acceder con API para comprobar recuperación de la foto.
@@ -60,7 +73,8 @@ las pruebas con adaptadores no sustituyen esa evidencia.
 6. Pulsar Probar aviso en 5 segundos; comprobar entrega en primer plano y luego
    repetir con la app en segundo plano. Revisar volumen, No molestar y batería.
 7. Crear una visita para dentro de unos minutos, comprobar que su recordatorio
-   vinculado no produce un segundo aviso, recibirlo y abrir el cuidado.
+   vinculado no produce un segundo aviso y revisar Próximos avisos guardados.
+   Recibir el aviso a la hora de la cita y abrir el cuidado.
 8. Repetir con una dosis y un recordatorio. Editar su hora y comprobar que solo
    permanece la nueva programación; completar o eliminar cancela el aviso.
 9. Cerrar sesión antes de la entrega: no deben quedar avisos de esa cuenta.
@@ -76,10 +90,21 @@ las pruebas con adaptadores no sustituyen esa evidencia.
   programados aunque la app esté cerrada, pero no genera nuevos a partir de
   cambios del servidor sin volver a abrir la aplicación.
 - Las fechas sin hora avisan a las 09:00 locales. Las dosis y citas respetan su
-  fecha/hora. Los cuidados vencidos no disparan una ráfaga de avisos atrasados.
+  fecha/hora. Las citas generan hasta cuatro avisos: 24 horas antes, el mismo
+  día a las 09:00 o a la hora de la cita si es más temprano, 30 minutos antes
+  y a la hora de la cita. Se omiten momentos pasados y se unifican coincidencias.
+  Los cuidados vencidos no generan una ráfaga de nuevos avisos atrasados.
 - Las tareas repetidas avanzan al completarlas, igual que el flujo existente.
-- La entrega usa `bestEffort`; el sistema puede retrasarla por batería o ajustes.
-  No se pide permiso de alarmas exactas ni se garantiza puntualidad clínica.
+- Las tomas y el aviso a la hora de la cita usan `alarmClock` en Android si el
+  usuario permite Alarmas y recordatorios. Los demás avisos, o la falta de ese
+  permiso, usan `bestEffort`; el sistema puede retrasarlos por batería o ajustes.
+- Un aviso que Android aún mantiene pendiente de entrega se conserva hasta
+  24 horas después de su horario si el cuidado sigue activo. No se vuelve a
+  programar. Completar o cancelar el cuidado lo retira.
+- Los mensajes de cita incluyen los nombres del usuario y la mascota. A la hora
+  de la cita se muestra, por ejemplo: «Hola Ana, es hora de la cita de Milo».
+- Posponer el recordatorio vinculado sustituye los avisos de esa cita por el
+  horario elegido. Cerrar sesión cancela los avisos de la cuenta.
 - La web conserva agenda/galería y explica las funciones exclusivas del móvil.
 - El logging de errores nativos usa mensajes genéricos sin fotos, tokens ni
   contenido de tratamientos.
@@ -95,17 +120,16 @@ cancelación, reintentos, concurrencia en logout, cuentas, preferencias y rutas.
 Referencias: [Expo ImagePicker SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/imagepicker/)
 y [Expo Notifications SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/notifications/).
 
-## Incidencia en Redmi Pad 2 / Expo Go
+## Antecedente: incidencia en Redmi Pad 2 / Expo Go
 
 El 28/10/2026 se reprodujo en el dispositivo una excepción nativa
 `ERR_UNEXPECTED / NullPointerException` tanto al crear como al consultar un canal
-con Expo Go. El permiso de cámara sí funciona. La configuración mínima y la
-configuración completa del canal no resolvieron esta excepción. No se ha
-confirmado la entrega de notificaciones en esa instalación y las pruebas con
-adaptadores no verifican el binario de Expo Go.
+con Expo Go. El permiso de cámara funcionaba. La configuración mínima y la
+configuración completa del canal no resolvieron esa excepción. Este antecedente
+corresponde a Expo Go, no describe el estado actual de la entrega mediante APK.
 
-Se preparó un perfil de APK independiente para compilar los módulos nativos de
-las dependencias del proyecto y comprobarlo fuera de Expo Go:
+Se utilizó un APK independiente con los módulos nativos del proyecto. Para
+repetir la compilación desde la raíz del repositorio:
 
 ```powershell
 cd MascotaCare
@@ -113,13 +137,17 @@ npx eas-cli@latest login
 npx eas-cli@latest build --platform android --profile preview-local
 ```
 
-El APK usa `com.petcore.mascotacare`. El perfil `preview-local` apunta a la API
-LAN `http://192.168.1.54:4000/api`; modificarla si cambia la IP del equipo.
+El APK usa `com.petcore.mascotacare`. Se generó la versión interna 6.
+El perfil `preview-local` incluye una dirección LAN predeterminada; puede
+cambiarse en Configurar servidor sin recompilar el APK.
 `app.config.ts` habilita HTTP solamente para ese perfil de prueba. La API y
-PostgreSQL deben seguir activos y la tablet debe estar en la misma Wi-Fi.
+PostgreSQL deben seguir activos para consultar o guardar datos. Si la API está
+en una computadora local, la tablet debe tener acceso a esa red. Los avisos ya
+programados no necesitan la API conectada para entregarse.
 El perfil no publica en Google Play. El archivo `.easignore` excluye variables
 locales, servidor, claves y adjuntos del archivo que se enviaría a EAS.
 
-La configuración está preparada; el APK todavía debe generarse, instalarse y
-validarse. Hay una sesión Expo disponible en este equipo. Antes de iniciar EAS se requiere
-autorización para enviar el código del frontend al servicio y vincular el proyecto. No se debe dar el fallo por resuelto hasta comprobar un aviso real.
+El equipo confirmó las pruebas de la app y entregó el enlace del video.
+No se documenta un despliegue público ni publicación en Google Play como ya
+realizados. Los cambios posteriores a la versión 6 necesitan un nuevo APK para
+actualizar la aplicación instalada.
