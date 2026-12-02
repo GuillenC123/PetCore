@@ -142,7 +142,9 @@ npx eas-cli@latest login
 npx eas-cli@latest build --platform android --profile preview-local
 ```
 
-El APK usa `com.petcore.mascotacare`. Se generó la versión interna 6.
+El APK usa `com.petcore.mascotacare`. La entrega final es la versión interna 7,
+archivo `PetCore-final-v7.apk`, que incluye adjuntos persistentes y el inicio de
+sesión sin credenciales demo visibles.
 El perfil `preview-local` incluye una dirección LAN predeterminada; puede
 cambiarse en Configurar servidor sin recompilar el APK.
 `app.config.ts` habilita HTTP solamente para ese perfil de prueba. La API y
@@ -154,5 +156,5 @@ locales, servidor, claves y adjuntos del archivo que se enviaría a EAS.
 
 El equipo confirmó las pruebas de la app y entregó el enlace del video.
 No se documenta un despliegue público ni publicación en Google Play como ya
-realizados. Los cambios posteriores a la versión 6 necesitan un nuevo APK para
-actualizar la aplicación instalada.
+realizados. La versión 7 sustituye al instalador anterior; los cambios futuros
+del código distribuido requerirán generar y distribuir otro APK.

@@ -8,7 +8,7 @@ La interfaz usa la marca **PetCore**; el proyecto y la configuración de Expo co
 
 - [Video demostrativo de PetCore](https://youtu.be/1vvpza_j6tY).
 - El equipo confirmó que la app ya fue probada y que el video fue realizado.
-- Existe un APK Android versión interna 6. Los cambios posteriores del repositorio requieren una nueva compilación para verse en la app instalada.
+- APK final Android versión interna **7**, archivo `PetCore-final-v7.apk`: incluye adjuntos persistentes y el inicio de sesión sin credenciales demo visibles.
 - [Documentación técnica y registro de entrega final](docs/ENTREGA-FINAL.md).
 
 ## Funcionalidades actuales
@@ -65,7 +65,7 @@ Después del acceso, el flujo es **recuperar copia local → mostrarla → consu
 | Cámara, permisos y notificaciones | Integrados en el flujo de perfil, mascotas, carnet y agenda. |
 | Interfaz | Temas, animaciones y adaptación a móvil/tablet. |
 | Pruebas y video | Realizados según confirmación del equipo; video enlazado en esta documentación. |
-| Build | APK Android versión interna 6 generado; debe recompilarse para incluir los últimos cambios locales. |
+| Build | APK final Android versión interna 7 generado y verificado. |
 
 En cuentas reales, el perfil, las fotos, las mascotas, las visitas, los recordatorios y los datos clínicos se guardan mediante la API en PostgreSQL. AsyncStorage conserva una copia por usuario y servidor para reutilizar datos después de autenticarse. La caché no recupera automáticamente la sesión ni reemplaza el servidor.
 
@@ -106,4 +106,4 @@ En un dispositivo físico, abre **Configurar servidor** desde el inicio de sesi�
 - [Plan histórico del avance 2](docs/PLAN-DESARROLLO.md).
 - [Evidencias del funcionamiento](MascotaCare/README.md#evidencias-del-funcionamiento).
 
-`dev` reúne la integración de los avances, incluido `avance-3`. El plan del avance 2 se conserva como antecedente; el estado actual se describe en la documentación de entrega final. Los cambios locales de código y documentación deben confirmarse y subirse antes de cerrar la entrega.
+`dev` reúne la integración de los avances, incluido `avance-3`, la documentación final y los adjuntos persistentes. El plan del avance 2 se conserva como antecedente. La documentación de entrega identifica el APK final, el código compilado y su huella SHA-256.

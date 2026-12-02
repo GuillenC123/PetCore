@@ -236,7 +236,7 @@ npx eas-cli@latest build --platform android --profile preview-local
 
 El perfil de `eas.json` genera un APK de distribución interna, no una publicación en Google Play. Incluye una URL LAN predeterminada ilustrativa; la selección guardada en Configurar servidor permite usar la dirección real. `app.config.ts` habilita HTTP para ese perfil y declara el permiso de alarmas precisas. `.easignore` excluye servidor, variables locales, claves y adjuntos del archivo enviado a EAS.
 
-Se generó la versión interna Android **6**, con paquete `com.petcore.mascotacare`. Los cambios posteriores, incluida la retirada del texto de credenciales demo del inicio de sesión, requieren otro APK. Antes de generar una actualización aumenta `android.versionCode` y conserva el paquete y la firma para instalarla sobre la anterior. Las credenciales de Expo y los requisitos del servicio de compilación se configuran en el entorno de quien genera el build.
+Se generó el APK final `PetCore-final-v7.apk`, versión interna Android **7**, con paquete `com.petcore.mascotacare`. Incluye los adjuntos persistentes y la retirada del texto de credenciales demo del inicio de sesión. La [identificación del instalador](../docs/ENTREGA-FINAL.md#identificacion-del-instalador-final) registra el build, el código compilado y su SHA-256. Puede instalarse sobre la versión anterior conservando el paquete y la firma. Las credenciales de Expo y los requisitos del servicio de compilación se configuran en el entorno de quien genera el build.
 
 ## Modo demostración
 
@@ -414,7 +414,7 @@ node scripts/test-adjuntos.cjs
 npm run test:adjuntos
 ```
 
-La prueba real levanta una API temporal y crea cuentas propias que elimina al terminar. El frontend declara `expo-file-system` 58.0.12 para leer archivos nativos y preparar las copias de PDF; se utiliza la API asíncrona de SDK 58. El APK versión 6 no incorpora esta ampliación de interfaz y requiere actualizarse para utilizarla.
+La prueba real levanta una API temporal y crea cuentas propias que elimina al terminar. El frontend declara `expo-file-system` 58.0.12 para leer archivos nativos y preparar las copias de PDF; se utiliza la API asíncrona de SDK 58. El APK final versión 7 incorpora esta ampliación. Las instalaciones de la versión 6 deben actualizarse; el backend debe ejecutar el código actualizado y la migración 008.
 
 ## Catálogo de razas en español
 

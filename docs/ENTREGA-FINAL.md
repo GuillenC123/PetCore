@@ -149,14 +149,43 @@ los requisitos, PostgreSQL, el esquema, las variables de entorno y el inicio.
   servidor, Probar conexión y Guardar dirección. `localhost` en una tablet
   apunta a la propia tablet, no a la computadora.
 
-Se generó un APK con versión interna Android **6** y paquete
-`com.petcore.mascotacare`. No se afirma que ese binario incluya cambios posteriores,
-como la retirada del texto de credenciales demo del inicio de sesión.
-Para incorporar nuevos cambios se genera y distribuye otro APK siguiendo la
+Se generó el APK final con versión interna Android **7** y paquete
+`com.petcore.mascotacare`. Incluye los adjuntos persistentes, los cuatro momentos
+de aviso de cita y el inicio de sesión sin credenciales demo visibles.
+Para incorporar cambios futuros se genera y distribuye otro APK siguiendo la
 [guía de compilación](../MascotaCare/README.md#compilar-un-apk-android).
 
 No se registra como realizado un despliegue público en la nube o publicación
 en Google Play. El APK constituye el build generado para el proyecto.
+
+<a id="identificacion-del-instalador-final"></a>
+
+### Identificación del instalador final
+
+| Dato | Valor |
+| --- | --- |
+| Archivo | `PetCore-final-v7.apk` |
+| Versión interna Android | `7` |
+| Código compilado | Commit `db327c4` de `dev`, con la persistencia implementada en `e6fa991`. |
+| Tamaño | 104129207 bytes. |
+| Build EAS | [Registro de compilación final](https://expo.dev/accounts/jol25/projects/MascotaCare/builds/8f27deb1-0fac-4c7c-a961-9692d40bcfa0). |
+| Fecha de cierre | 1 de diciembre de 2026, America/Lima. |
+
+SHA-256 del archivo distribuido:
+
+```text
+8ED5988B8C0D341F472217DE050DEEA2EC1EE9AF94487BBC09C4BA60EEA0CECE
+```
+
+La verificación del artefacto comprobó los archivos esenciales del APK y la
+presencia de los adjuntos, el aviso a la hora de la cita y el servidor configurable.
+También comprobó la ausencia del texto de credenciales demo en el código
+empaquetado de la interfaz. Esto complementa las pruebas funcionales previas del
+equipo y las pruebas automatizadas; no equivale a una nueva grabación en tablet.
+
+Instalar como actualización sobre la versión anterior, sin desinstalar. La
+conexión guardada sigue siendo configurable desde el inicio de sesión. Para los
+adjuntos, el backend debe ejecutar el código actualizado y la migración 008.
 
 ## Pruebas y evidencias
 
@@ -167,7 +196,7 @@ en Google Play. El APK constituye el build generado para el proyecto.
 | Pruebas automatizadas del frontend | 22 scripts `test-*.cjs` correctos en la revisión del 1 de diciembre de 2026. |
 | Pruebas automatizadas del backend | 107 pruebas correctas con `npm test` en esa revisión. |
 | Integración real de adjuntos | `npm run test:adjuntos`: contenido recuperado tras reiniciar API y acceder de nuevo, aislamiento entre cuentas, validación y borrado con PostgreSQL real. |
-| Build | APK Android versión interna 6 generado. |
+| Build | APK final Android versión interna 7 generado, descargado y verificado; identificación y SHA-256 en la sección anterior. |
 
 Las pruebas automatizadas utilizan adaptadores y sustituyen PostgreSQL en la
 suite HTTP. No certifican por sí solas el comportamiento físico del dispositivo.
@@ -176,8 +205,9 @@ la demostración, registrar modelo, versión del sistema y versión del APK para
 identificar el entorno utilizado.
 
 La persistencia de adjuntos es una ampliación posterior al video proporcionado.
-Sus pruebas automatizadas y de PostgreSQL real están registradas aquí; el APK
-versión 6 y el video previo no incluyen esa ampliación de interfaz.
+Sus pruebas automatizadas y de PostgreSQL real están registradas aquí. El APK
+final versión 7 incluye esa ampliación; el video previo corresponde a la
+demostración realizada antes de incorporarla.
 
 Los [comandos de comprobación](../MascotaCare/README.md#comprobar-el-codigo)
 permiten repetir las suites, TypeScript y lint. Los resultados anteriores son
@@ -207,6 +237,7 @@ otorgada ni declara que todas las limitaciones del producto estén resueltas.
 - La disponibilidad de las razas depende del proveedor externo; se ofrecen
   reintento y entrada manual ante fallos.
 - La API local y PostgreSQL deben estar disponibles para operaciones reales.
-- Antes de entregar, confirmar y subir los cambios locales de documentación e
-  interfaz, identificar el APK que se distribuye y comprobar el acceso al video
-  desde la cuenta del evaluador. Estos pasos no requieren nuevas funciones.
+- El código de la entrega y su documentación se integran en `dev`. Distribuir
+  el APK versión 7 identificado aquí y comprobar el acceso al video desde la
+  cuenta del evaluador; los cambios futuros deben conservar su propio registro
+  de versión y verificación.
