@@ -9,7 +9,7 @@ import { layoutStyles } from '@/components/AdaptiveLayout';
 //   * Correo electrónico (formato válido).
 //   * Contraseña (mínimo 6 caracteres).
 // Al enviar llama a "login" del contexto. También incluye un enlace para ir al
-// Registro. Muestra las credenciales de demostración como ayuda.
+// Registro.
 // ============================================================================
 
 import { Link, router } from 'expo-router';
@@ -135,11 +135,6 @@ export default function LoginScreen() {
             )}
           </AnimatedPressable>
 
-          {/* Ayuda del modo demo. */}
-          <Text style={styles.demoHint}>
-            Demo: ana.garcia@email.com / 123456
-          </Text>
-
           {/* Enlace al registro. */}
           <View style={styles.footer}>
             <Text style={styles.footerText}>¿No tienes cuenta? </Text>
@@ -209,11 +204,6 @@ const createStyles = (AppColors: AppPalette) => (StyleSheet.create({
     color: AppColors.onPrimary,
     fontSize: 16,
     fontWeight: '700',
-  },
-  demoHint: {
-    textAlign: 'center',
-    fontSize: 12,
-    color: AppColors.textSecondary,
   },
   footer: {
     flexDirection: 'row',
