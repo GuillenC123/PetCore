@@ -1,6 +1,6 @@
-# PetCore: documentación técnica y entrega final
+# PETCORE: documentación técnica y entrega final
 
-Actualización documental: 1 de diciembre de 2026. Rama de integración: `dev`.
+Actualización documental: 5 de diciembre de 2026. Rama de integración: `dev`.
 
 ## Propósito y alcance
 
@@ -149,9 +149,10 @@ los requisitos, PostgreSQL, el esquema, las variables de entorno y el inicio.
   servidor, Probar conexión y Guardar dirección. `localhost` en una tablet
   apunta a la propia tablet, no a la computadora.
 
-Se generó el APK final con versión interna Android **7** y paquete
-`com.petcore.mascotacare`. Incluye los adjuntos persistentes, los cuatro momentos
-de aviso de cita y el inicio de sesión sin credenciales demo visibles.
+Se generó el APK con versión interna Android **8** y paquete
+`com.petcore.mascotacare`. Su nombre visible es **PETCORE**, con un icono de
+huella de perro sobre fondo verde azulado. Conserva los adjuntos persistentes,
+los cuatro avisos de cita y el inicio sin credenciales demo visibles.
 Para incorporar cambios futuros se genera y distribuye otro APK siguiendo la
 [guía de compilación](../MascotaCare/README.md#compilar-un-apk-android).
 
@@ -164,24 +165,30 @@ en Google Play. El APK constituye el build generado para el proyecto.
 
 | Dato | Valor |
 | --- | --- |
-| Archivo | `PetCore-final-v7.apk` |
-| Versión interna Android | `7` |
-| Código compilado | Commit `db327c4` de `dev`, con la persistencia implementada en `e6fa991`. |
-| Tamaño | 104129207 bytes. |
-| Build EAS | [Registro de compilación final](https://expo.dev/accounts/jol25/projects/MascotaCare/builds/8f27deb1-0fac-4c7c-a961-9692d40bcfa0). |
-| Fecha de cierre | 1 de diciembre de 2026, America/Lima. |
+| Archivo | `PETCORE-v8.apk` |
+| Versión interna Android | `8` |
+| Nombre visible verificado | `PETCORE` |
+| Código compilado | Commit `b58ca8a` de `dev`; persistencia implementada en `e6fa991`. |
+| Tamaño | 103897847 bytes. |
+| Build EAS | [Registro de compilación versión 8](https://expo.dev/accounts/jol25/projects/MascotaCare/builds/17000e51-27e9-48a2-8587-7f21a4bbe118). |
+| Fecha de cierre | 5 de diciembre de 2026, America/Lima. |
 
 SHA-256 del archivo distribuido:
 
 ```text
-8ED5988B8C0D341F472217DE050DEEA2EC1EE9AF94487BBC09C4BA60EEA0CECE
+BBD0B13FD4CD2252F847D5BC5A4C28D6A8FB90D3DFB3D2B742BA55AB0D9DF8F7
 ```
 
-La verificación del artefacto comprobó los archivos esenciales del APK y la
-presencia de los adjuntos, el aviso a la hora de la cita y el servidor configurable.
-También comprobó la ausencia del texto de credenciales demo en el código
-empaquetado de la interfaz. Esto complementa las pruebas funcionales previas del
-equipo y las pruebas automatizadas; no equivale a una nueva grabación en tablet.
+La verificación del artefacto comprobó sus archivos esenciales y, mediante
+AAPT2, el nombre nativo PETCORE y `versionCode` 8. También se extrajeron las
+capas del icono adaptativo y monocromo del APK y se revisó la huella empaquetada.
+La configuración y los recursos PNG pasaron las comprobaciones de dimensiones,
+transparencia y lint. Las funciones de la versión 7 se conservan; esta revisión
+de artefactos no equivale a una nueva grabación en tablet.
+
+La entrega anterior fue `PetCore-final-v7.apk`, del 1 de diciembre de 2026,
+con SHA-256 `8ED5988B8C0D341F472217DE050DEEA2EC1EE9AF94487BBC09C4BA60EEA0CECE`.
+La versión 8 actualiza su nombre e iconos y permite instalarse sobre ella.
 
 Instalar como actualización sobre la versión anterior, sin desinstalar. La
 conexión guardada sigue siendo configurable desde el inicio de sesión. Para los
@@ -196,7 +203,7 @@ adjuntos, el backend debe ejecutar el código actualizado y la migración 008.
 | Pruebas automatizadas del frontend | 22 scripts `test-*.cjs` correctos en la revisión del 1 de diciembre de 2026. |
 | Pruebas automatizadas del backend | 107 pruebas correctas con `npm test` en esa revisión. |
 | Integración real de adjuntos | `npm run test:adjuntos`: contenido recuperado tras reiniciar API y acceder de nuevo, aislamiento entre cuentas, validación y borrado con PostgreSQL real. |
-| Build | APK final Android versión interna 7 generado, descargado y verificado; identificación y SHA-256 en la sección anterior. |
+| Build | APK Android versión interna 8 generado, descargado y verificado; nombre PETCORE, icono de huella e identificación en la sección anterior. |
 
 Las pruebas automatizadas utilizan adaptadores y sustituyen PostgreSQL en la
 suite HTTP. No certifican por sí solas el comportamiento físico del dispositivo.
@@ -205,9 +212,9 @@ la demostración, registrar modelo, versión del sistema y versión del APK para
 identificar el entorno utilizado.
 
 La persistencia de adjuntos es una ampliación posterior al video proporcionado.
-Sus pruebas automatizadas y de PostgreSQL real están registradas aquí. El APK
-final versión 7 incluye esa ampliación; el video previo corresponde a la
-demostración realizada antes de incorporarla.
+Sus pruebas automatizadas y de PostgreSQL real están registradas aquí. Los APK
+desde la versión 7 incluyen esa ampliación, incluida la versión 8 actual.
+El video previo corresponde a la demostración realizada antes de incorporarla.
 
 Los [comandos de comprobación](../MascotaCare/README.md#comprobar-el-codigo)
 permiten repetir las suites, TypeScript y lint. Los resultados anteriores son
@@ -238,6 +245,6 @@ otorgada ni declara que todas las limitaciones del producto estén resueltas.
   reintento y entrada manual ante fallos.
 - La API local y PostgreSQL deben estar disponibles para operaciones reales.
 - El código de la entrega y su documentación se integran en `dev`. Distribuir
-  el APK versión 7 identificado aquí y comprobar el acceso al video desde la
+  el APK versión 8 identificado aquí y comprobar el acceso al video desde la
   cuenta del evaluador; los cambios futuros deben conservar su propio registro
   de versión y verificación.

@@ -1,14 +1,14 @@
-# PetCore
+# PETCORE
 
 Aplicación para que los dueños organicen la salud y los cuidados de sus mascotas: fichas de salud, visitas, tratamientos, peso, vacunas, historial y recordatorios.
 
-La interfaz usa la marca **PetCore**; el proyecto y la configuración de Expo conservan el nombre `MascotaCare`. El frontend contempla Android, iOS y web.
+La aplicación se instala con el nombre **PETCORE** y un icono de huella de perro. La carpeta y el identificador técnico de proyecto Expo (`slug`) conservan `MascotaCare`. El frontend contempla Android, iOS y web.
 
 ## Demostración y entrega
 
 - [Video demostrativo de PetCore](https://youtu.be/1vvpza_j6tY).
 - El equipo confirmó que la app ya fue probada y que el video fue realizado.
-- APK final Android versión interna **7**, archivo `PetCore-final-v7.apk`: incluye adjuntos persistentes y el inicio de sesión sin credenciales demo visibles.
+- APK actual Android versión interna **8**, archivo `PETCORE-v8.apk`: nombre visible PETCORE, icono de huella de perro, adjuntos persistentes e inicio de sesión sin credenciales demo visibles.
 - [Documentación técnica y registro de entrega final](docs/ENTREGA-FINAL.md).
 
 ## Funcionalidades actuales
@@ -65,7 +65,7 @@ Después del acceso, el flujo es **recuperar copia local → mostrarla → consu
 | Cámara, permisos y notificaciones | Integrados en el flujo de perfil, mascotas, carnet y agenda. |
 | Interfaz | Temas, animaciones y adaptación a móvil/tablet. |
 | Pruebas y video | Realizados según confirmación del equipo; video enlazado en esta documentación. |
-| Build | APK final Android versión interna 7 generado y verificado. |
+| Build | APK Android versión interna 8 generado y verificado, con nombre PETCORE e icono de huella. |
 
 En cuentas reales, el perfil, las fotos, las mascotas, las visitas, los recordatorios y los datos clínicos se guardan mediante la API en PostgreSQL. AsyncStorage conserva una copia por usuario y servidor para reutilizar datos después de autenticarse. La caché no recupera automáticamente la sesión ni reemplaza el servidor.
 

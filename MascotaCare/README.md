@@ -1,6 +1,6 @@
-# PetCore / MascotaCare
+# PETCORE
 
-Aplicación para que los dueños organicen la salud y los cuidados de sus mascotas. La interfaz utiliza PetCore; el proyecto y la configuración de Expo conservan el nombre MascotaCare. El frontend está desarrollado con React Native, Expo y TypeScript. El proyecto también incluye una API con Express y una base de datos PostgreSQL.
+Aplicación para que los dueños organicen la salud y los cuidados de sus mascotas. El nombre visible de instalación es **PETCORE**, con un icono de huella de perro. La carpeta y el `slug` técnico de Expo conservan `MascotaCare`. El frontend está desarrollado con React Native, Expo y TypeScript. El proyecto también incluye una API con Express y una base de datos PostgreSQL.
 
 [Video demostrativo](https://youtu.be/1vvpza_j6tY) · [Documentación técnica y entrega final](../docs/ENTREGA-FINAL.md).
 
@@ -236,7 +236,21 @@ npx eas-cli@latest build --platform android --profile preview-local
 
 El perfil de `eas.json` genera un APK de distribución interna, no una publicación en Google Play. Incluye una URL LAN predeterminada ilustrativa; la selección guardada en Configurar servidor permite usar la dirección real. `app.config.ts` habilita HTTP para ese perfil y declara el permiso de alarmas precisas. `.easignore` excluye servidor, variables locales, claves y adjuntos del archivo enviado a EAS.
 
-Se generó el APK final `PetCore-final-v7.apk`, versión interna Android **7**, con paquete `com.petcore.mascotacare`. Incluye los adjuntos persistentes y la retirada del texto de credenciales demo del inicio de sesión. La [identificación del instalador](../docs/ENTREGA-FINAL.md#identificacion-del-instalador-final) registra el build, el código compilado y su SHA-256. Puede instalarse sobre la versión anterior conservando el paquete y la firma. Las credenciales de Expo y los requisitos del servicio de compilación se configuran en el entorno de quien genera el build.
+Se generó el APK `PETCORE-v8.apk`, versión interna Android **8**, con paquete `com.petcore.mascotacare`. Se instala como **PETCORE**, con icono de huella de perro; conserva los adjuntos persistentes y el inicio de sesión sin credenciales demo visibles. La [identificación del instalador](../docs/ENTREGA-FINAL.md#identificacion-del-instalador-final) registra el build, el código compilado y su SHA-256. Puede instalarse sobre la versión anterior conservando el paquete y la firma. Las credenciales de Expo y los requisitos del servicio de compilación se configuran en el entorno de quien genera el build.
+
+## Nombre e iconos de instalación
+
+`app.json` y `app.config.ts` declaran **PETCORE** como nombre visible. El paquete Android `com.petcore.mascotacare` y la firma de compilación mantienen la identidad de instalación para actualizar sobre versiones anteriores.
+
+Los iconos utilizan la huella `paw` de Ionicons, ya utilizada en la interfaz, sobre un fondo verde azulado. Se incluyen icono general, capas adaptativas de Android, máscara monocroma para iconos temáticos, favicon e imagen de inicio. El icono general es PNG RGB de 1024 × 1024; las capas de la huella y la imagen de inicio tienen transparencia.
+
+Para regenerar los archivos desde `MascotaCare/`, con Python, Pillow y las dependencias npm instaladas:
+
+```bash
+python scripts/generar-iconos.py
+```
+
+El script utiliza la fuente incluida en `@expo/vector-icons`; no requiere servicios externos para crear los iconos. Cambiar estos recursos o el nombre de instalación requiere compilar y distribuir otro APK.
 
 ## Modo demostración
 
@@ -414,7 +428,7 @@ node scripts/test-adjuntos.cjs
 npm run test:adjuntos
 ```
 
-La prueba real levanta una API temporal y crea cuentas propias que elimina al terminar. El frontend declara `expo-file-system` 58.0.12 para leer archivos nativos y preparar las copias de PDF; se utiliza la API asíncrona de SDK 58. El APK final versión 7 incorpora esta ampliación. Las instalaciones de la versión 6 deben actualizarse; el backend debe ejecutar el código actualizado y la migración 008.
+La prueba real levanta una API temporal y crea cuentas propias que elimina al terminar. El frontend declara `expo-file-system` 58.0.12 para leer archivos nativos y preparar las copias de PDF; se utiliza la API asíncrona de SDK 58. Los APK desde la versión 7 incorporan esta ampliación, incluida la versión 8 actual. El backend debe ejecutar el código actualizado y la migración 008.
 
 ## Catálogo de razas en español
 
