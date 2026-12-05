@@ -2,9 +2,9 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: config.name ?? 'MascotaCare',
+  name: 'PETCORE',
   slug: config.slug ?? 'MascotaCare',
-  android: { ...config.android, package: 'com.petcore.mascotacare', versionCode: 7,
+  android: { ...config.android, package: 'com.petcore.mascotacare', versionCode: 8,
     permissions: [...new Set([...(config.android?.permissions ?? []), 'android.permission.SCHEDULE_EXACT_ALARM'])] },
   plugins: [
     ...(config.plugins ?? []),
